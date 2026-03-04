@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "379731665483",
+    "project_id": "symmetry-news-app-b52cd",
+    "storage_bucket": "symmetry-news-app-b52cd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:379731665483:android:a3fc851fd2ec0ce907a3ce",
+        "android_client_info": {
+          "package_name": "com.example.news_app_clean_architecture"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBBk_9W6_jcjFrxVYN1Kr9e4bYaYTJP_Fg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
