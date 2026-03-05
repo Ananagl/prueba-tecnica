@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:news_app_clean_architecture/config/theme/app_themes.dart';
+import 'package:news_app_clean_architecture/config/theme/theme_cubit.dart';
 import 'package:news_app_clean_architecture/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/complete_onboarding_usecase.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_preferences.dart';
@@ -14,11 +16,12 @@ class _CategoryMeta {
   final String emoji;
   final String label;
   final List<Color> gradient;
-  const _CategoryMeta(
-      {required this.id,
-      required this.emoji,
-      required this.label,
-      required this.gradient});
+  const _CategoryMeta({
+    required this.id,
+    required this.emoji,
+    required this.label,
+    required this.gradient,
+  });
 }
 
 const _kCategories = [
@@ -80,7 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Map<String, double> _weights = {};
   bool _loading = true;
   bool _saving = false;
-  bool _dirty = false; // true when selection has changed from saved state
+  bool _dirty = false;
 
   @override
   void initState() {
@@ -102,9 +105,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _toggle(String category) {
     setState(() {
       if (_selected.contains(category)) {
-        if (_selected.length > 1) {
-          _selected.remove(category); // keep at least one
-        }
+        if (_selected.length > 1) _selected.remove(category);
       } else {
         _selected.add(category);
       }
@@ -115,11 +116,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     await sl<CompleteOnboardingUseCase>()(_selected.toList());
-    // Refresh the home feed with new preferences
     if (mounted) {
-      context
-          .read<RemoteArticlesBloc>()
-          .add(const GetPersonalizedFeed());
+      context.read<RemoteArticlesBloc>().add(const GetPersonalizedFeed());
       setState(() {
         _saving = false;
         _dirty = false;
@@ -166,170 +164,402 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = authState is AuthAuthenticated ? authState.user : null;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profile'),
-        actions: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: _dirty
-                ? TextButton.icon(
-                    key: const ValueKey('save'),
-                    onPressed: _saving ? null : _save,
-                    icon: _saving
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Color(0xFF667EEA)))
-                        : const Icon(Icons.check_rounded,
-                            color: Color(0xFF667EEA)),
-                    label: const Text('Save',
-                        style: TextStyle(
-                            color: Color(0xFF667EEA),
-                            fontWeight: FontWeight.w700)),
-                  )
-                : const SizedBox.shrink(key: ValueKey('empty')),
-          ),
-        ],
-      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              children: [
-                // ── User header ─────────────────────────────────────────────
-                _UserHeader(user: user),
-                const SizedBox(height: 32),
+          : CustomScrollView(
+              slivers: [
+                // ── Gradient header ──────────────────────────────────
+                _buildGradientHeader(user, theme),
 
-                // ── Topic section ───────────────────────────────────────────
-                Text(
-                  'Topics you follow',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Tap to follow or unfollow. Your feed updates immediately.',
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.55)),
-                ),
-                const SizedBox(height: 16),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 1.6,
-                  ),
-                  itemCount: _kCategories.length,
-                  itemBuilder: (ctx, i) {
-                    final cat = _kCategories[i];
-                    final selected = _selected.contains(cat.id);
-                    final weight = _weights[cat.id] ?? 0.3;
-                    return _TopicCard(
-                      meta: cat,
-                      selected: selected,
-                      weight: weight,
-                      onTap: () => _toggle(cat.id),
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 32),
-                const Divider(),
-                const SizedBox(height: 16),
-
-                // ── Account section ─────────────────────────────────────────
-                Text(
-                  'Account',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.red.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child:
-                        const Icon(Icons.logout_rounded, color: Colors.red, size: 20),
-                  ),
-                  title: const Text('Sign Out',
-                      style: TextStyle(
-                          color: Colors.red, fontWeight: FontWeight.w600)),
-                  onTap: _confirmSignOut,
-                ),
-                const SizedBox(height: 40),
+                // ── Body content ─────────────────────────────────────
+                SliverToBoxAdapter(child: _buildBody(theme)),
               ],
             ),
     );
   }
-}
 
-// ── User header ────────────────────────────────────────────────────────────────
-
-class _UserHeader extends StatelessWidget {
-  final dynamic user;
-  const _UserHeader({required this.user});
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildGradientHeader(dynamic user, ThemeData theme) {
     final email = user?.email ?? '';
     final name = user?.displayName ?? email.split('@').first;
     final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
 
-    return Row(
-      children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
-            ),
-            borderRadius: BorderRadius.circular(20),
+    return SliverToBoxAdapter(
+      child: Container(
+        padding: EdgeInsets.only(
+          top: MediaQuery.of(context).padding.top + 16,
+          left: 20,
+          right: 20,
+          bottom: 24,
+        ),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          child: Center(
-            child: Text(
-              initial,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800),
-            ),
+          borderRadius: BorderRadius.only(
+            bottomLeft: Radius.circular(28),
+            bottomRight: Radius.circular(28),
           ),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name,
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(email,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Top bar ───────────────────────────────────────────
+            Row(
+              children: [
+                const Text(
+                  'Profile',
                   style: TextStyle(
-                      fontSize: 13,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.55))),
+                    color: Colors.white,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
+                    fontFamily: 'Butler',
+                  ),
+                ),
+                const Spacer(),
+                // Save button
+                if (_dirty) _SaveButton(saving: _saving, onSave: _save),
+              ],
+            ),
+
+            const SizedBox(height: 20),
+
+            // ── User info ─────────────────────────────────────────
+            Row(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.25),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white38, width: 2),
+                  ),
+                  child: Center(
+                    child: Text(
+                      initial,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        email,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.7),
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          'Verified Journalist',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 20),
+
+            // ── Stat cards ────────────────────────────────────────
+            Row(
+              children: [
+                _StatCard(
+                  icon: Icons.article_outlined,
+                  iconColor: AppColors.primary,
+                  value: 'My Articles',
+                  onTap: () => Navigator.pushNamed(context, '/MyArticles'),
+                ),
+                const SizedBox(width: 12),
+                _StatCard(
+                  icon: Icons.bookmark_rounded,
+                  iconColor: AppColors.accent,
+                  value: 'Saved',
+                  onTap: () => Navigator.pushNamed(context, '/SavedArticles'),
+                ),
+                const SizedBox(width: 12),
+                _StatCard(
+                  icon: Icons.local_fire_department_rounded,
+                  iconColor: AppColors.error,
+                  value: 'Streak',
+                  onTap: () {},
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Topics section ─────────────────────────────────────
+          Text(
+            'Topics you follow',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontSize: 17,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Tap to follow or unfollow. Your feed updates immediately.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+            ),
+          ),
+          const SizedBox(height: 16),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.6,
+            ),
+            itemCount: _kCategories.length,
+            itemBuilder: (ctx, i) {
+              final cat = _kCategories[i];
+              final selected = _selected.contains(cat.id);
+              final weight = _weights[cat.id] ?? 0.3;
+              return _TopicCard(
+                meta: cat,
+                selected: selected,
+                weight: weight,
+                onTap: () => _toggle(cat.id),
+              );
+            },
+          ),
+
+          const SizedBox(height: 28),
+          const Divider(),
+          const SizedBox(height: 12),
+
+          // ── Settings section ───────────────────────────────────
+          Text(
+            'Settings',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontSize: 17,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Dark mode toggle
+          _buildDarkModeToggle(theme),
+
+          const SizedBox(height: 8),
+          const Divider(),
+          const SizedBox(height: 8),
+
+          // ── Account section ────────────────────────────────────
+          Text(
+            'Account',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontSize: 17,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.logout_rounded,
+                color: Colors.red,
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'Sign Out',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
+            ),
+            onTap: _confirmSignOut,
+          ),
+          SizedBox(height: MediaQuery.of(context).padding.bottom + 100),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDarkModeToggle(ThemeData theme) {
+    final isDark = context.watch<ThemeCubit>().state;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primary.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(
+          isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+          color: theme.colorScheme.primary,
+          size: 20,
+        ),
+      ),
+      title: Text(
+        isDark ? 'Dark Mode' : 'Light Mode',
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        'Toggle appearance',
+        style: TextStyle(
+          fontSize: 12,
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+        ),
+      ),
+      trailing: Switch.adaptive(
+        value: isDark,
+        activeTrackColor: theme.colorScheme.primary,
+        onChanged: (_) => context.read<ThemeCubit>().toggleTheme(),
+      ),
+    );
+  }
+}
+
+// ── Save button ──────────────────────────────────────────────────────────────
+
+class _SaveButton extends StatelessWidget {
+  final bool saving;
+  final VoidCallback onSave;
+  const _SaveButton({required this.saving, required this.onSave});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: saving ? null : onSave,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: saving
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFF667EEA),
+                ),
+              )
+            : const Text(
+                'Save',
+                style: TextStyle(
+                  color: Color(0xFF667EEA),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+// ── Stat card ────────────────────────────────────────────────────────────────
+
+class _StatCard extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String value;
+  final VoidCallback onTap;
+  const _StatCard({
+    required this.icon,
+    required this.iconColor,
+    required this.value,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.06),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF4A4A4A),
+                ),
+              ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -339,7 +569,7 @@ class _UserHeader extends StatelessWidget {
 class _TopicCard extends StatelessWidget {
   final _CategoryMeta meta;
   final bool selected;
-  final double weight; // 0.3–2.0
+  final double weight;
   final VoidCallback onTap;
   const _TopicCard({
     required this.meta,
@@ -363,9 +593,7 @@ class _TopicCard extends StatelessWidget {
                   end: Alignment.bottomRight,
                 )
               : null,
-          color: selected
-              ? null
-              : Theme.of(context).colorScheme.surface,
+          color: selected ? null : Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected
@@ -379,7 +607,7 @@ class _TopicCard extends StatelessWidget {
                     color: meta.gradient.last.withValues(alpha: 0.35),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
-                  )
+                  ),
                 ]
               : null,
         ),
@@ -395,16 +623,20 @@ class _TopicCard extends StatelessWidget {
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
                   child: selected
-                      ? const Icon(Icons.check_circle_rounded,
-                          color: Colors.white, size: 18,
-                          key: ValueKey('check'))
-                      : Icon(Icons.add_circle_outline_rounded,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withValues(alpha: 0.4),
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: Colors.white,
                           size: 18,
-                          key: const ValueKey('add')),
+                          key: ValueKey('check'),
+                        )
+                      : Icon(
+                          Icons.add_circle_outline_rounded,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.4),
+                          size: 18,
+                          key: const ValueKey('add'),
+                        ),
                 ),
               ],
             ),
@@ -426,9 +658,10 @@ class _TopicCard extends StatelessWidget {
                   Text(
                     '${((weight - 0.3) / 1.7 * 100).round()}% affinity',
                     style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500),
+                      color: Colors.white70,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ],

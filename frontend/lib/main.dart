@@ -7,8 +7,7 @@ import 'package:news_app_clean_architecture/config/theme/theme_cubit.dart';
 import 'package:news_app_clean_architecture/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:news_app_clean_architecture/features/auth/presentation/pages/login_screen.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/article/remote/remote_article_bloc.dart';
-import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/article/remote/remote_article_event.dart';
-import 'package:news_app_clean_architecture/features/daily_news/presentation/pages/home/daily_news.dart';
+import 'package:news_app_clean_architecture/shared/widgets/main_shell_screen.dart';
 import 'package:news_app_clean_architecture/firebase_options.dart';
 import 'injection_container.dart';
 
@@ -28,12 +27,10 @@ class MyApp extends StatelessWidget {
       providers: [
         BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
         BlocProvider<AuthBloc>(
-          create: (_) =>
-              sl<AuthBloc>()..add(const AuthCheckStatusEvent()),
+          create: (_) => sl<AuthBloc>()..add(const AuthCheckStatusEvent()),
         ),
         BlocProvider<RemoteArticlesBloc>(
-          create: (_) =>
-              sl<RemoteArticlesBloc>()..add(const GetPersonalizedFeed()),
+          create: (_) => sl<RemoteArticlesBloc>(),
         ),
       ],
       child: BlocBuilder<ThemeCubit, bool>(
@@ -54,7 +51,7 @@ class MyApp extends StatelessWidget {
                 if (authState is AuthAuthenticated) {
                   // Always land on DailyNews — it handles the onboarding
                   // redirect internally on initState for the app-restart case.
-                  return const DailyNews();
+                  return const MainShellScreen();
                 }
                 // AuthLoading, AuthUnauthenticated, AuthError—keep LoginScreen
                 // alive so its BlocListener can show errors + button spinner.
@@ -91,8 +88,11 @@ class _SplashScreen extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(Icons.newspaper_rounded,
-                  color: Colors.white, size: 34),
+              child: const Icon(
+                Icons.newspaper_rounded,
+                color: Colors.white,
+                size: 34,
+              ),
             ),
             const SizedBox(height: 24),
             const CircularProgressIndicator(

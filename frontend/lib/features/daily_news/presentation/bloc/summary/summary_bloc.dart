@@ -71,7 +71,7 @@ class SummaryBloc extends Bloc<SummaryEvent, SummaryState> {
       final summary = await _summarizeArticle(event.article);
       emit(SummaryLoaded(summary));
     } catch (e) {
-      emit(SummaryError('Could not summarize this article.'));
+      emit(SummaryError('$e'));
     }
   }
 

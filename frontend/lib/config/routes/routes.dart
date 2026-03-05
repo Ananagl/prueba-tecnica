@@ -4,22 +4,24 @@ import 'package:news_app_clean_architecture/features/auth/presentation/pages/log
 import 'package:news_app_clean_architecture/features/daily_news/domain/entities/article.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/journalist/journalist_bloc.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/pages/article_detail/article_detail.dart';
-import 'package:news_app_clean_architecture/features/daily_news/presentation/pages/home/daily_news.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/pages/my_articles/my_articles_screen.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/pages/saved_article/saved_article.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/pages/upload/upload_article_screen.dart';
-import 'package:news_app_clean_architecture/features/local_news/presentation/bloc/local_news_bloc.dart';
-import 'package:news_app_clean_architecture/features/local_news/presentation/pages/heatmap_screen.dart';
-import 'package:news_app_clean_architecture/features/local_news/presentation/pages/local_news_screen.dart';
+import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/map/map_bloc.dart';
+import 'package:news_app_clean_architecture/features/daily_news/presentation/pages/heatmap/news_heatmap_screen.dart';
 import 'package:news_app_clean_architecture/features/onboarding/presentation/pages/onboarding_screen.dart';
 import 'package:news_app_clean_architecture/features/profile/presentation/pages/profile_screen.dart';
+import 'package:news_app_clean_architecture/shared/widgets/main_shell_screen.dart';
 import 'package:news_app_clean_architecture/injection_container.dart';
 
 class AppRoutes {
   static Route onGenerateRoutes(RouteSettings settings) {
     switch (settings.name) {
       case '/':
-        return _materialRoute(const DailyNews());
+        return _materialRoute(const MainShellScreen());
+
+      case '/Main':
+        return _materialRoute(const MainShellScreen());
 
       case '/Login':
         return _materialRoute(const LoginScreen());
@@ -54,24 +56,18 @@ class AppRoutes {
       case '/Profile':
         return _materialRoute(const ProfileScreen());
 
-      case '/LocalNews':
-        return _materialRoute(
-          BlocProvider(
-            create: (_) => sl<LocalNewsBloc>(),
-            child: const LocalNewsScreen(),
-          ),
-        );
-
       case '/Heatmap':
+        final articles =
+            (settings.arguments as List<ArticleEntity>?) ?? const [];
         return _materialRoute(
           BlocProvider(
-            create: (_) => sl<HeatmapBlocImpl>(),
-            child: const HeatmapScreen(),
+            create: (_) => sl<MapBloc>(),
+            child: NewsHeatmapScreen(articles: articles),
           ),
         );
 
       default:
-        return _materialRoute(const DailyNews());
+        return _materialRoute(const MainShellScreen());
     }
   }
 

@@ -4,10 +4,12 @@ const String newsAPIKey = 'ff957763c54c44d8b00e5e082bc76cb0';
 const String countryQuery = 'us';
 const String categoryQuery = 'general';
 
-// ─── Gemini AI ────────────────────────────────────────────────────────────────
-const String geminiApiKey = 'AIzaSyDpa2o1PR7m4uWiGp2-7L58iqzAperXH5M';
-const String geminiBaseUrl =
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
+// ─── OpenAI (ChatGPT) ─────────────────────────────────────────────────────────
+const String openAiApiKey =
+    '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'; // ← paste your key
+const String openAiBaseUrl = 'https://api.openai.com/v1/chat/completions';
+const String openAiModel =
+    'gpt-4.1-nano'; // cheapest model, great for summarization
 
 // ─── Assets ──────────────────────────────────────────────────────────────────
 const String kDefaultImage =
@@ -42,4 +44,5 @@ const String kArticleThumbnailPath = 'media/articles';
 // ─── Firestore Collections ────────────────────────────────────────────────────
 const String kArticlesCollection = 'articles';
 const String kUsersCollection = 'users';
-const String kGeoArticlesCollection = 'article_geo'; // location-tagged articles for heatmap + local news
+const String kGeoArticlesCollection =
+    'article_geo'; // location-tagged articles for heatmap + local news

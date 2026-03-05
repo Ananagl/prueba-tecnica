@@ -3,9 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:dio/dio.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:http/http.dart' as http;
-import 'package:news_app_clean_architecture/core/constants/constants.dart';
 
 // ─── Summary feature ─────────────────────────────────────────────────────────
 import 'package:news_app_clean_architecture/features/daily_news/data/data_sources/remote/summary_remote_data_source.dart';
@@ -50,21 +48,9 @@ import 'package:news_app_clean_architecture/features/daily_news/presentation/blo
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/article/remote/remote_article_bloc.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/journalist/journalist_bloc.dart';
 
-// ─── Local News feature ───────────────────────────────────────────────────────
-import 'package:news_app_clean_architecture/features/local_news/data/data_sources/geo_article_data_source.dart';
-import 'package:news_app_clean_architecture/features/local_news/data/data_sources/location_data_source.dart';
-import 'package:news_app_clean_architecture/features/local_news/data/repository/geo_article_repository_impl.dart';
-import 'package:news_app_clean_architecture/features/local_news/data/repository/location_repository_impl.dart';
-import 'package:news_app_clean_architecture/features/local_news/data/services/geo_enrichment_service.dart';
-import 'package:news_app_clean_architecture/features/local_news/domain/repository/geo_article_repository.dart';
-import 'package:news_app_clean_architecture/features/local_news/domain/repository/location_repository.dart';
-import 'package:news_app_clean_architecture/features/local_news/domain/usecases/extract_article_location_usecase.dart';
-import 'package:news_app_clean_architecture/features/local_news/domain/usecases/get_current_location_usecase.dart';
-import 'package:news_app_clean_architecture/features/local_news/domain/usecases/get_heatmap_data_usecase.dart';
-import 'package:news_app_clean_architecture/features/local_news/domain/usecases/get_nearby_articles_usecase.dart';
-import 'package:news_app_clean_architecture/features/local_news/domain/usecases/save_geo_article_usecase.dart';
-import 'package:news_app_clean_architecture/features/local_news/presentation/bloc/local_news_bloc.dart';
-import 'package:news_app_clean_architecture/features/local_news/presentation/pages/heatmap_screen.dart';
+// ─── Map / Heatmap feature ───────────────────────────────────────────────────
+import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/extract_locations_usecase.dart';
+import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/map/map_bloc.dart';
 
 final sl = GetIt.instance;
 
@@ -79,14 +65,15 @@ Future<void> initializeDependencies() async {
   sl.registerSingleton<NewsApiService>(NewsApiService(sl<Dio>()));
 
   // ─── Data Sources ─────────────────────────────────────────────────────────
-  sl.registerSingleton<AuthDataSource>(
-    AuthDataSourceImpl(sl<FirebaseAuth>()),
-  );
+  sl.registerSingleton<AuthDataSource>(AuthDataSourceImpl(sl<FirebaseAuth>()));
   sl.registerSingleton<UserPreferencesDataSource>(
     UserPreferencesDataSourceImpl(),
   );
   sl.registerSingleton<FirestoreArticleDataSource>(
-    FirestoreArticleDataSourceImpl(sl<FirebaseFirestore>(), sl<FirebaseStorage>()),
+    FirestoreArticleDataSourceImpl(
+      sl<FirebaseFirestore>(),
+      sl<FirebaseStorage>(),
+    ),
   );
 
   // ─── Repositories ─────────────────────────────────────────────────────────
@@ -126,17 +113,6 @@ Future<void> initializeDependencies() async {
   );
   sl.registerSingleton<RecordArticleReadUseCase>(
     RecordArticleReadUseCase(sl<UserPreferencesRepository>()),
-  );
-
-  // ─── Use Cases — Summarization ──────────────────────────────────────────
-  sl.registerSingleton<SummaryRemoteDataSource>(
-    SummaryRemoteDataSource(sl<GenerativeModel>()),
-  );
-  sl.registerSingleton<SummaryRepository>(
-    SummaryRepositoryImpl(sl<SummaryRemoteDataSource>()),
-  );
-  sl.registerSingleton<SummarizeArticleUseCase>(
-    SummarizeArticleUseCase(sl<SummaryRepository>()),
   );
 
   // ─── Use Cases — Local saved articles ────────────────────────────────────
@@ -200,74 +176,26 @@ Future<void> initializeDependencies() async {
     ),
   );
 
+  // ─── Map / Heatmap feature ──────────────────────────────────────────────────
+  sl.registerSingleton<http.Client>(http.Client());
+
+  // ─── Summarization ──────────────────────────────────────────────────────────
+  sl.registerSingleton<SummaryRemoteDataSource>(
+    SummaryRemoteDataSource(sl<http.Client>()),
+  );
+  sl.registerSingleton<SummaryRepository>(
+    SummaryRepositoryImpl(sl<SummaryRemoteDataSource>()),
+  );
+  sl.registerSingleton<SummarizeArticleUseCase>(
+    SummarizeArticleUseCase(sl<SummaryRepository>()),
+  );
   sl.registerFactory<SummaryBloc>(
     () => SummaryBloc(sl<SummarizeArticleUseCase>()),
   );
 
-  // ─── Local News feature ────────────────────────────────────────────────────
-  // Infrastructure
-  sl.registerSingleton<GenerativeModel>(
-    GenerativeModel(model: 'gemini-1.5-flash', apiKey: geminiApiKey),
+  // ─── Map use cases & BLoC ───────────────────────────────────────────────────
+  sl.registerSingleton<ExtractLocationsUseCase>(
+    const ExtractLocationsUseCase(),
   );
-  sl.registerSingleton<http.Client>(http.Client());
-
-  // Data Sources
-  sl.registerSingleton<LocationDataSource>(
-    LocationDataSourceImpl(
-      gemini: sl<GenerativeModel>(),
-      httpClient: sl<http.Client>(),
-    ),
-  );
-  sl.registerSingleton<GeoArticleDataSource>(
-    GeoArticleDataSourceImpl(sl<FirebaseFirestore>()),
-  );
-
-  // Repositories
-  sl.registerSingleton<LocationRepository>(
-    LocationRepositoryImpl(sl<LocationDataSource>()),
-  );
-  sl.registerSingleton<GeoArticleRepository>(
-    GeoArticleRepositoryImpl(sl<GeoArticleDataSource>()),
-  );
-
-  // Use Cases
-  sl.registerSingleton<GetCurrentLocationUseCase>(
-    GetCurrentLocationUseCase(sl<LocationRepository>()),
-  );
-  sl.registerSingleton<ExtractArticleLocationUseCase>(
-    ExtractArticleLocationUseCase(sl<LocationRepository>()),
-  );
-  sl.registerSingleton<GetNearbyArticlesUseCase>(
-    GetNearbyArticlesUseCase(sl<GeoArticleRepository>()),
-  );
-  sl.registerSingleton<GetHeatmapDataUseCase>(
-    GetHeatmapDataUseCase(sl<GeoArticleRepository>()),
-  );
-  sl.registerSingleton<SaveGeoArticleUseCase>(
-    SaveGeoArticleUseCase(sl<GeoArticleRepository>()),
-  );
-
-  // Enrichment service (singleton so in-memory dedup cache persists across screens)
-  sl.registerSingleton<GeoEnrichmentService>(
-    GeoEnrichmentService(
-      getArticle: sl<GetArticleUseCase>(),
-      locationRepository: sl<LocationRepository>(),
-      saveGeoArticle: sl<SaveGeoArticleUseCase>(),
-    ),
-  );
-
-  // BLoCs (factories — new instance per screen)
-  sl.registerFactory<LocalNewsBloc>(
-    () => LocalNewsBloc(
-      sl<GetCurrentLocationUseCase>(),
-      sl<GetNearbyArticlesUseCase>(),
-      sl<GeoEnrichmentService>(),
-    ),
-  );
-  sl.registerFactory<HeatmapBlocImpl>(
-    () => HeatmapBlocImpl(
-      sl<GetHeatmapDataUseCase>().call,
-      sl<GeoEnrichmentService>(),
-    ),
-  );
+  sl.registerFactory<MapBloc>(() => MapBloc(sl<ExtractLocationsUseCase>()));
 }

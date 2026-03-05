@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:news_app_clean_architecture/config/theme/app_themes.dart';
-import 'package:news_app_clean_architecture/config/theme/theme_cubit.dart';
 import 'package:news_app_clean_architecture/core/constants/constants.dart';
 import 'package:news_app_clean_architecture/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_preferences.dart';
@@ -10,8 +9,9 @@ import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/article/remote/remote_article_bloc.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/article/remote/remote_article_event.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/article/remote/remote_article_state.dart';
+import 'package:news_app_clean_architecture/features/daily_news/presentation/widgets/compact_article_tile.dart';
+import 'package:news_app_clean_architecture/features/daily_news/presentation/widgets/featured_article_card.dart';
 import 'package:news_app_clean_architecture/injection_container.dart';
-import '../../widgets/article_tile.dart';
 
 class DailyNews extends StatefulWidget {
   const DailyNews({Key? key}) : super(key: key);
@@ -21,26 +21,40 @@ class DailyNews extends StatefulWidget {
 }
 
 class _DailyNewsState extends State<DailyNews> {
-  int _selectedCategory = 0; // 0 = personalized (all preferred categories)
+  int _selectedCategory = 0;
+  int _carouselPage = 0;
+  final PageController _pageController = PageController(viewportFraction: 0.88);
+
+  static const int _trendingCount = 5; // number of cards in the carousel
 
   @override
   void initState() {
     super.initState();
-    // Use addPostFrameCallback so the Navigator is ready before any push.
+    _pageController.addListener(_onPageChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _init());
   }
 
-  /// Checks onboarding completion, then loads the feed.
-  /// This handles the app-restart case where the user is authenticated
-  /// but has not yet completed onboarding (e.g., first sign-in on a new device).
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _onPageChanged() {
+    final page = _pageController.page?.round() ?? 0;
+    if (page != _carouselPage) {
+      setState(() => _carouselPage = page);
+    }
+  }
+
   Future<void> _init() async {
     if (!mounted) return;
     final prefs = await sl<GetPreferencesUseCase>()();
     if (!mounted) return;
     if (!prefs.onboardingComplete) {
-      // Onboarding not done — redirect. Uses pushNamedAndRemoveUntil so the
-      // back button cannot return to DailyNews before preferences are set.
-      Navigator.of(context).pushNamedAndRemoveUntil('/Onboarding', (_) => false);
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil('/Onboarding', (_) => false);
       return;
     }
     if (mounted) {
@@ -51,124 +65,97 @@ class _DailyNewsState extends State<DailyNews> {
   void _onCategoryChanged(int index) {
     setState(() => _selectedCategory = index);
     if (index == 0) {
-      // "For You" — reload personalized feed
       context.read<RemoteArticlesBloc>().add(const GetPersonalizedFeed());
     } else {
-      context
-          .read<RemoteArticlesBloc>()
-          .add(GetArticles(category: kNewsCategories[index]));
+      context.read<RemoteArticlesBloc>().add(
+        GetArticles(category: kNewsCategories[index]),
+      );
     }
   }
 
+  void _onArticleTapped(article) {
+    if (article.category != null) {
+      sl<RecordArticleReadUseCase>()(article.category!).ignore();
+    }
+    Navigator.pushNamed(context, '/ArticleDetails', arguments: article);
+  }
+
+  // ── Build ─────────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AuthBloc, AuthState>(
-      listener: (context, authState) {
-        if (authState is AuthUnauthenticated) {
-          Navigator.of(context).pushNamedAndRemoveUntil('/Login', (_) => false);
-        }
-      },
-      child: Scaffold(
-        appBar: _buildAppBar(context),
-        body: Column(
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
           children: [
             _buildCategoryBar(),
-            Expanded(child: _buildArticleList()),
+            Expanded(child: _buildBody()),
           ],
         ),
-        floatingActionButton: _buildFab(context),
       ),
     );
   }
 
-  AppBar _buildAppBar(BuildContext context) {
-    final isDark = context.watch<ThemeCubit>().state;
-    return AppBar(
-      title: RichText(
-        text: TextSpan(
-          children: [
-            TextSpan(
-              text: 'Sym',
-              style: TextStyle(
-                fontFamily: 'Muli',
-                fontWeight: FontWeight.w900,
-                fontSize: 22,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
+  /// Welcome header that reads the user name from AuthBloc.
+  Widget _buildWelcomeHeader() {
+    final authState = context.watch<AuthBloc>().state;
+    String firstName = 'there';
+    if (authState is AuthAuthenticated) {
+      final full = authState.user.displayName;
+      firstName = full.split(' ').first;
+      if (firstName.isEmpty) firstName = 'there';
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Welcome back, $firstName!',
+            style: TextStyle(
+              fontFamily: 'Butler',
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
-            TextSpan(
-              text: 'News',
-              style: TextStyle(
-                fontFamily: 'Muli',
-                fontWeight: FontWeight.w900,
-                fontSize: 22,
-                color: AppColors.primary,
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        // Dark / Light mode toggle
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          child: IconButton(
-            key: ValueKey(isDark),
-            icon: Icon(isDark ? Icons.wb_sunny_outlined : Icons.nightlight_round),
-            tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-            onPressed: () => context.read<ThemeCubit>().toggleTheme(),
           ),
-        ),
-        // My Articles
-        IconButton(
-          icon: const Icon(Icons.edit_note_outlined),
-          tooltip: 'My Articles',
-          onPressed: () => Navigator.pushNamed(context, '/MyArticles'),
-        ),
-        // Local News
-        IconButton(
-          icon: const Icon(Icons.location_on_outlined),
-          tooltip: 'Local News',
-          onPressed: () => Navigator.pushNamed(context, '/LocalNews'),
-        ),
-        // Saved Articles
-        IconButton(
-          icon: const Icon(Icons.bookmark_border),
-          tooltip: 'Saved Articles',
-          onPressed: () => Navigator.pushNamed(context, '/SavedArticles'),
-        ),
-        // Profile
-        IconButton(
-          icon: const Icon(Icons.account_circle_outlined),
-          tooltip: 'Profile & Topics',
-          onPressed: () => Navigator.pushNamed(context, '/Profile'),
-        ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            'Discover a world of news that matters to you',
+            style: TextStyle(
+              fontSize: 13,
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.5),
+            ),
+          ),
+        ],
+      ),
     );
   }
-
 
   Widget _buildCategoryBar() {
     return SizedBox(
-      height: 44,
+      height: 48,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: kCategoryLabels.length,
         itemBuilder: (context, index) {
           final isSelected = _selectedCategory == index;
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            margin: const EdgeInsets.only(right: 8, top: 6, bottom: 6),
+          return Padding(
+            padding: const EdgeInsets.only(right: 8, top: 6, bottom: 6),
             child: GestureDetector(
               onTap: () => _onCategoryChanged(index),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.primary
                       : Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   border: Border.all(
                     color: isSelected
                         ? AppColors.primary
@@ -194,69 +181,193 @@ class _DailyNewsState extends State<DailyNews> {
     );
   }
 
-  Widget _buildArticleList() {
+  Widget _buildBody() {
     return BlocBuilder<RemoteArticlesBloc, RemoteArticlesState>(
       builder: (context, state) {
         if (state is RemoteArticlesLoading) {
           return const Center(child: CupertinoActivityIndicator());
         }
         if (state is RemoteArticlesError) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.signal_wifi_off, size: 48, color: Colors.grey),
-                const SizedBox(height: 12),
-                const Text('Could not load articles.'),
-                const SizedBox(height: 12),
-                ElevatedButton.icon(
-                  onPressed: () => context
-                      .read<RemoteArticlesBloc>()
-                      .add(const GetArticles()),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Retry'),
-                ),
-              ],
-            ),
-          );
+          return _buildErrorState(state);
         }
         if (state is RemoteArticlesDone) {
-          return RefreshIndicator(
-            onRefresh: () async => context
-                .read<RemoteArticlesBloc>()
-                .add(GetArticles(category: kNewsCategories[_selectedCategory])),
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: state.articles!.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, indent: 16),
-                  itemBuilder: (context, index) {
-                    final article = state.articles![index];
-                    return ArticleWidget(
-                      article: article,
-                      onArticlePressed: (a) {
-                        // Track the read for the evolving algorithm
-                        if (a.category != null) {
-                          sl<RecordArticleReadUseCase>()(a.category!).ignore();
-                        }
-                        Navigator.pushNamed(context, '/ArticleDetails', arguments: a);
-                      },
-                    );
-                  },
-            ),
-          );
+          return _buildNewsFeed(state);
         }
         return const SizedBox();
       },
     );
   }
 
-  Widget _buildFab(BuildContext context) {
-    // JournalistBloc is provided by routes.dart when navigating — no BlocProvider needed here.
-    return FloatingActionButton.extended(
-      onPressed: () => Navigator.pushNamed(context, '/UploadArticle'),
-      icon: const Icon(Icons.edit_outlined),
-      label: const Text('Write'),
-      tooltip: 'Write an Article',
+  Widget _buildErrorState(RemoteArticlesError state) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.signal_wifi_off, size: 48, color: Colors.grey),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              state.error?.message ?? 'Could not load articles.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton.icon(
+            onPressed: () => context.read<RemoteArticlesBloc>().add(
+              const GetPersonalizedFeed(),
+            ),
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNewsFeed(RemoteArticlesDone state) {
+    final articles = state.articles ?? [];
+    if (articles.isEmpty) {
+      return const Center(child: Text('No articles found.'));
+    }
+
+    // Take the first N articles for the trending carousel dynamically.
+    final trendingCount = articles.length.clamp(1, _trendingCount);
+    final trending = articles.sublist(0, trendingCount);
+    final latest = articles.length > trendingCount
+        ? articles.sublist(trendingCount)
+        : [];
+
+    return RefreshIndicator(
+      onRefresh: () async => context.read<RemoteArticlesBloc>().add(
+        _selectedCategory == 0
+            ? const GetPersonalizedFeed()
+            : GetArticles(category: kNewsCategories[_selectedCategory]),
+      ),
+      child: ListView(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).padding.bottom + 90,
+        ),
+        children: [
+          // ── Welcome header ──────────────────────────────────────
+          _buildWelcomeHeader(),
+
+          const SizedBox(height: 20),
+
+          // ── "Trending news" section header ──────────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                Text(
+                  'Trending news',
+                  style: TextStyle(
+                    fontFamily: 'Butler',
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const Spacer(),
+                GestureDetector(
+                  onTap: () {}, // could navigate to a full trending page
+                  child: Text(
+                    'See all',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // ── Trending carousel ──────────────────────────────────
+          SizedBox(
+            height: 230,
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: trending.length,
+              itemBuilder: (context, index) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: FeaturedArticleCard(
+                    article: trending[index],
+                    onTap: () => _onArticleTapped(trending[index]),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // ── Dot indicators ─────────────────────────────────────
+          if (trending.length > 1)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(trending.length, (i) {
+                final isActive = i == _carouselPage;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: isActive ? 20 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: isActive
+                        ? AppColors.primary
+                        : Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                );
+              }),
+            ),
+
+          const SizedBox(height: 24),
+
+          // ── "Latest News" section header ────────────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              'Latest News',
+              style: TextStyle(
+                fontFamily: 'Butler',
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 4),
+
+          // ── Compact article tiles ──────────────────────────────
+          ...List.generate(latest.length, (index) {
+            final article = latest[index];
+            return Column(
+              children: [
+                CompactArticleTile(
+                  article: article,
+                  onTap: () => _onArticleTapped(article),
+                ),
+                if (index < latest.length - 1)
+                  Divider(
+                    height: 1,
+                    indent: 20,
+                    endIndent: 20,
+                    color: Theme.of(context).dividerColor,
+                  ),
+              ],
+            );
+          }),
+        ],
+      ),
     );
   }
 }
