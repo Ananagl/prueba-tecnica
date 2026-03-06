@@ -6,8 +6,7 @@ const String countryQuery = 'us';
 const String categoryQuery = 'general';
 
 // ─── OpenAI (ChatGPT) ─────────────────────────────────────────────────────────
-const String openAiApiKey =
-    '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'; // ← paste your key
+const String openAiApiKey = 'TU_API_KEY_AQUI'; // ← paste your key
 const String openAiBaseUrl = 'https://api.openai.com/v1/chat/completions';
 const String openAiModel =
     'gpt-4.1-nano'; // cheapest model, great for summarization
