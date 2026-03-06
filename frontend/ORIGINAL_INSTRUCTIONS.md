@@ -36,3 +36,5 @@ Para correr el proyecto en tu máquina local:
 
 ---
 *Para ver las instrucciones originales de la prueba técnica, consulta [ORIGINAL_INSTRUCTIONS.md](./ORIGINAL_INSTRUCTIONS.md).*
+
+**NOTA:** 

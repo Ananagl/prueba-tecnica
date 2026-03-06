@@ -24,3 +24,6 @@ Además de la integración robusta con Firebase y el manejo de estado con **BLoC
 *   **Patrón Arquitectónico:** Clean Architecture (Domain, Data, y Presentation Layers).
 *   **Gestión de Estado:** [Flutter BLoC](https://bloclibrary.dev/) (Cubits).
 *   **Backend & Base de Datos:** Firebase (Firestore, Cloud Storage).
+
+**NOTA:** 
+Para que la funcion de resumen con IA funcione, debes agregar tu API Key de OpenAI en el archivo `constants.dart`.
