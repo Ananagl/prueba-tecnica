@@ -20,7 +20,7 @@ class FeaturedArticleCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 20),
+        margin: EdgeInsets.zero,
         height: 220,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
@@ -91,7 +91,6 @@ class FeaturedArticleCard extends StatelessWidget {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontFamily: 'Butler',
                     color: Colors.white,
                     fontSize: 18,
                     fontWeight: FontWeight.w800,

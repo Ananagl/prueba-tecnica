@@ -49,8 +49,6 @@ class MyApp extends StatelessWidget {
                   return const _SplashScreen();
                 }
                 if (authState is AuthAuthenticated) {
-                  // Always land on DailyNews — it handles the onboarding
-                  // redirect internally on initState for the app-restart case.
                   return const MainShellScreen();
                 }
                 // AuthLoading, AuthUnauthenticated, AuthError—keep LoginScreen
@@ -82,7 +80,7 @@ class _SplashScreen extends StatelessWidget {
               height: 64,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                  colors: [AppColors.primary, Color(0xFF1557B0)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),

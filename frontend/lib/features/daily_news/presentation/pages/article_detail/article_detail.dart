@@ -278,8 +278,10 @@ class _ArticleDetailsViewState extends State<ArticleDetailsView>
               boxShadow: v > 0.01
                   ? [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.12 * v),
-                        blurRadius: 20 * v,
+                        color: Colors.black.withValues(
+                          alpha: (0.12 * v).clamp(0.0, 1.0),
+                        ),
+                        blurRadius: (20 * v).clamp(0.0, 100.0),
                         offset: Offset(0, 10 * v),
                       ),
                     ]
@@ -343,7 +345,6 @@ class _ArticleDetailsViewState extends State<ArticleDetailsView>
           child: Text(
             article.title ?? '',
             style: TextStyle(
-              fontFamily: 'Butler',
               fontSize: 24,
               fontWeight: FontWeight.w900,
               height: 1.25,
@@ -586,8 +587,6 @@ class _HeroImageSection extends StatelessWidget {
                         : Icons.bookmark_border_rounded,
                     onTap: onSave,
                   ),
-                  const SizedBox(width: 8),
-                  _CircleButton(icon: Icons.share_outlined, onTap: () {}),
                 ],
               ),
             ),

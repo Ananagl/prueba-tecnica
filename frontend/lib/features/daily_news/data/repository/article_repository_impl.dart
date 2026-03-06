@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:news_app_clean_architecture/core/constants/constants.dart';
+import 'package:news_app_clean_architecture/features/daily_news/data/data_sources/remote/saved_article_data_source.dart';
 import 'package:news_app_clean_architecture/features/daily_news/data/models/article.dart';
 import 'package:news_app_clean_architecture/core/resources/data_state.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/entities/article.dart';
@@ -9,10 +11,17 @@ import '../data_sources/remote/news_api_service.dart';
 
 class ArticleRepositoryImpl implements ArticleRepository {
   final NewsApiService _newsApiService;
+  final SavedArticleDataSource _savedArticleDataSource;
+  final FirebaseAuth _firebaseAuth;
 
-  // AppDatabase removed temporarily (floor disabled — win32 5.x / Dart 3.7 incompatibility).
-  // Re-add `final AppDatabase _appDatabase` and floor: ^1.5.0 to pubspec when ready.
-  ArticleRepositoryImpl(this._newsApiService);
+  ArticleRepositoryImpl(
+    this._newsApiService,
+    this._savedArticleDataSource,
+    this._firebaseAuth,
+  );
+
+  /// Returns the UID of the currently authenticated user.
+  String get _uid => _firebaseAuth.currentUser!.uid;
 
   @override
   Future<DataState<List<ArticleModel>>> getNewsArticles({
@@ -23,7 +32,7 @@ class ArticleRepositoryImpl implements ArticleRepository {
         apiKey: newsAPIKey,
         country: countryQuery,
         category: category,
-        pageSize: 50,  // was unset (default 9-20); free plan supports up to 100
+        pageSize: 50,
       );
 
       if (httpResponse.response.statusCode == HttpStatus.ok) {
@@ -44,11 +53,20 @@ class ArticleRepositoryImpl implements ArticleRepository {
   }
 
   @override
-  Future<List<ArticleModel>> getSavedArticles() async => [];
+  Future<List<ArticleModel>> getSavedArticles() async {
+    return _savedArticleDataSource.getSavedArticles(_uid);
+  }
 
   @override
-  Future<void> removeArticle(ArticleEntity article) async {}
+  Future<void> saveArticle(ArticleEntity article) async {
+    await _savedArticleDataSource.saveArticle(
+      _uid,
+      ArticleModel.fromEntity(article),
+    );
+  }
 
   @override
-  Future<void> saveArticle(ArticleEntity article) async {}
+  Future<void> removeArticle(ArticleEntity article) async {
+    await _savedArticleDataSource.removeArticle(_uid, article);
+  }
 }

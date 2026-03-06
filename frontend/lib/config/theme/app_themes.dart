@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 // ─── Colour Palette ────────────────────────────────────────────────────────────
 class AppColors {
   // Brand
-  static const Color primary = Color(0xFF1A73E8);      // Google-blue, feels modern
-  static const Color primaryDark = Color(0xFF4A90E2);  // softer blue on dark bg
+  static const Color primary = Color(0xFF1A73E8); // Google-blue, feels modern
+  static const Color primaryDark = Color(0xFF4A90E2); // softer blue on dark bg
 
   // Surfaces — Light
   static const Color lightBackground = Color(0xFFF8F9FA);
@@ -34,9 +35,10 @@ class AppColors {
 
 // ─── Light Theme ──────────────────────────────────────────────────────────────
 ThemeData lightTheme() {
+  final baseTheme = ThemeData.light();
   return ThemeData(
     brightness: Brightness.light,
-    fontFamily: 'Muli',
+    textTheme: _buildTextTheme(baseTheme),
     scaffoldBackgroundColor: AppColors.lightBackground,
     colorScheme: const ColorScheme.light(
       primary: AppColors.primary,
@@ -46,18 +48,17 @@ ThemeData lightTheme() {
       onPrimary: Colors.white,
       onSurface: AppColors.lightText,
     ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       elevation: 0,
       centerTitle: true,
       backgroundColor: AppColors.lightAppBar,
       foregroundColor: AppColors.lightText,
-      titleTextStyle: TextStyle(
-        fontFamily: 'Muli',
+      titleTextStyle: GoogleFonts.roboto(
         color: AppColors.lightText,
         fontSize: 18,
         fontWeight: FontWeight.bold,
       ),
-      iconTheme: IconThemeData(color: AppColors.lightText),
+      iconTheme: const IconThemeData(color: AppColors.lightText),
     ),
     cardTheme: CardThemeData(
       color: AppColors.lightCard,
@@ -89,7 +90,6 @@ ThemeData lightTheme() {
     chipTheme: ChipThemeData(
       backgroundColor: AppColors.lightBackground,
       selectedColor: AppColors.primary,
-      labelStyle: const TextStyle(fontFamily: 'Muli'),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
   );
@@ -97,9 +97,10 @@ ThemeData lightTheme() {
 
 // ─── Dark Theme ───────────────────────────────────────────────────────────────
 ThemeData darkTheme() {
+  final baseTheme = ThemeData.dark();
   return ThemeData(
     brightness: Brightness.dark,
-    fontFamily: 'Muli',
+    textTheme: _buildTextTheme(baseTheme),
     scaffoldBackgroundColor: AppColors.darkBackground,
     colorScheme: const ColorScheme.dark(
       primary: AppColors.primaryDark,
@@ -109,18 +110,17 @@ ThemeData darkTheme() {
       onPrimary: Colors.white,
       onSurface: AppColors.darkText,
     ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       elevation: 0,
       centerTitle: true,
       backgroundColor: AppColors.darkAppBar,
       foregroundColor: AppColors.darkText,
-      titleTextStyle: TextStyle(
-        fontFamily: 'Muli',
+      titleTextStyle: GoogleFonts.roboto(
         color: AppColors.darkText,
         fontSize: 18,
         fontWeight: FontWeight.bold,
       ),
-      iconTheme: IconThemeData(color: AppColors.darkText),
+      iconTheme: const IconThemeData(color: AppColors.darkText),
     ),
     cardTheme: CardThemeData(
       color: AppColors.darkCard,
@@ -152,8 +152,26 @@ ThemeData darkTheme() {
     chipTheme: ChipThemeData(
       backgroundColor: AppColors.darkCard,
       selectedColor: AppColors.primaryDark,
-      labelStyle: const TextStyle(fontFamily: 'Muli', color: AppColors.darkText),
+      labelStyle: TextStyle(color: AppColors.darkText),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
+  );
+}
+
+// ─── Combining TextThemes ─────────────────────────────────────────────────────
+TextTheme _buildTextTheme(ThemeData baseTheme) {
+  final baseTextTheme = GoogleFonts.sourceSans3TextTheme(baseTheme.textTheme);
+  final robotoTextTheme = GoogleFonts.robotoTextTheme(baseTheme.textTheme);
+
+  return baseTextTheme.copyWith(
+    displayLarge: robotoTextTheme.displayLarge,
+    displayMedium: robotoTextTheme.displayMedium,
+    displaySmall: robotoTextTheme.displaySmall,
+    headlineLarge: robotoTextTheme.headlineLarge,
+    headlineMedium: robotoTextTheme.headlineMedium,
+    headlineSmall: robotoTextTheme.headlineSmall,
+    titleLarge: robotoTextTheme.titleLarge,
+    titleMedium: robotoTextTheme.titleMedium,
+    titleSmall: robotoTextTheme.titleSmall,
   );
 }

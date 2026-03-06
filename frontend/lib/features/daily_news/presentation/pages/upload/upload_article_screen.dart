@@ -10,8 +10,10 @@ import 'package:news_app_clean_architecture/core/constants/constants.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/pages/upload/article_preview_screen.dart';
 
 /// Screen for journalists to write and submit new articles.
+/// When a [draft] is provided, the form is pre-filled for editing.
 class UploadArticleScreen extends StatefulWidget {
-  const UploadArticleScreen({Key? key}) : super(key: key);
+  final FirestoreArticleEntity? draft;
+  const UploadArticleScreen({Key? key, this.draft}) : super(key: key);
 
   @override
   State<UploadArticleScreen> createState() => _UploadArticleScreenState();
@@ -24,11 +26,29 @@ class _UploadArticleScreenState extends State<UploadArticleScreen> {
   String _selectedCategory = kNewsCategories.first;
   File? _thumbnailFile;
   bool _isSubmitting = false;
+  String? _draftId;
+  String? _existingThumbnailUrl;
 
   @override
   void initState() {
     super.initState();
     _contentController.addListener(() => setState(() {}));
+    _prefillFromDraft();
+  }
+
+  /// Pre-fill form fields when editing an existing draft.
+  void _prefillFromDraft() {
+    final draft = widget.draft;
+    if (draft == null) return;
+    _draftId = draft.firestoreId;
+    _titleController.text = draft.title ?? '';
+    _contentController.text = draft.content ?? '';
+    if (draft.category != null && kNewsCategories.contains(draft.category)) {
+      _selectedCategory = draft.category!;
+    }
+    if (draft.thumbnailURL != null && draft.thumbnailURL!.isNotEmpty) {
+      _existingThumbnailUrl = draft.thumbnailURL;
+    }
   }
 
   @override
@@ -66,6 +86,7 @@ class _UploadArticleScreenState extends State<UploadArticleScreen> {
           author: name,
           authorUid: uid,
           category: _selectedCategory,
+          thumbnailURL: _existingThumbnailUrl,
           sourceUrl: '',
           isApproved: true,
           likeCount: 0,
@@ -73,6 +94,51 @@ class _UploadArticleScreenState extends State<UploadArticleScreen> {
         thumbnailFile: _thumbnailFile,
       ),
     );
+
+    // If publishing from a draft, delete the draft afterwards.
+    if (_draftId != null) {
+      context.read<JournalistBloc>().add(
+        DeleteDraft(uid: uid, draftId: _draftId!),
+      );
+      _draftId = null;
+    }
+  }
+
+  /// Save or update a draft in Firestore.
+  void _saveDraft() {
+    final authState = context.read<AuthBloc>().state;
+    final uid = authState is AuthAuthenticated ? authState.user.uid : '';
+    final name = authState is AuthAuthenticated
+        ? authState.user.displayName
+        : '';
+
+    final article = FirestoreArticleEntity(
+      title: _titleController.text.trim(),
+      description: '',
+      content: _contentController.text.trim(),
+      author: name,
+      authorUid: uid,
+      category: _selectedCategory,
+      thumbnailURL: _existingThumbnailUrl,
+      sourceUrl: '',
+      isApproved: false,
+      likeCount: 0,
+    );
+
+    if (_draftId != null) {
+      context.read<JournalistBloc>().add(
+        UpdateDraft(
+          draftId: _draftId!,
+          article: article,
+          uid: uid,
+          thumbnailFile: _thumbnailFile,
+        ),
+      );
+    } else {
+      context.read<JournalistBloc>().add(
+        SaveDraft(article: article, uid: uid, thumbnailFile: _thumbnailFile),
+      );
+    }
   }
 
   void _resetForm() {
@@ -160,6 +226,10 @@ class _UploadArticleScreenState extends State<UploadArticleScreen> {
           setState(() => _isSubmitting = false);
           _showSnack('Article published successfully! 🎉', Icons.check_circle);
           _resetForm();
+        } else if (state is DraftSaved) {
+          setState(() => _isSubmitting = false);
+          _draftId = state.draftId;
+          _showSnack('Draft saved!', Icons.save_outlined);
         } else if (state is JournalistError) {
           setState(() => _isSubmitting = false);
           _showSnack('Error: ${state.message}', Icons.error_outline);
@@ -180,13 +250,23 @@ class _UploadArticleScreenState extends State<UploadArticleScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (Navigator.canPop(context))
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 8, top: 4),
+                          child: IconButton(
+                            icon: Icon(Icons.arrow_back, color: cs.onSurface),
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                        ),
+                      ),
                     // ── Header ──────────────────────────────────────
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                       child: Text(
                         'Write an Article',
                         style: TextStyle(
-                          fontFamily: 'Butler',
                           fontSize: 24,
                           fontWeight: FontWeight.w900,
                           color: cs.onSurface,
@@ -210,8 +290,12 @@ class _UploadArticleScreenState extends State<UploadArticleScreen> {
                       'Featured Image (Optional)',
                       child: _ThumbnailPicker(
                         thumbnailFile: _thumbnailFile,
+                        thumbnailUrl: _existingThumbnailUrl,
                         onPick: _pickThumbnail,
-                        onRemove: () => setState(() => _thumbnailFile = null),
+                        onRemove: () => setState(() {
+                          _thumbnailFile = null;
+                          _existingThumbnailUrl = null;
+                        }),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -342,10 +426,7 @@ class _UploadArticleScreenState extends State<UploadArticleScreen> {
                             children: [
                               Expanded(
                                 child: OutlinedButton.icon(
-                                  onPressed: () => _showSnack(
-                                    'Draft saved!',
-                                    Icons.save_outlined,
-                                  ),
+                                  onPressed: _saveDraft,
                                   icon: const Icon(
                                     Icons.save_outlined,
                                     size: 16,
@@ -506,11 +587,13 @@ class _UploadArticleScreenState extends State<UploadArticleScreen> {
 
 class _ThumbnailPicker extends StatelessWidget {
   final File? thumbnailFile;
+  final String? thumbnailUrl;
   final VoidCallback onPick;
   final VoidCallback onRemove;
 
   const _ThumbnailPicker({
     required this.thumbnailFile,
+    this.thumbnailUrl,
     required this.onPick,
     required this.onRemove,
   });
@@ -519,18 +602,10 @@ class _ThumbnailPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
-    if (thumbnailFile != null) {
+    Widget imageStack(Widget image) {
       return Stack(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.file(
-              thumbnailFile!,
-              width: double.infinity,
-              height: 180,
-              fit: BoxFit.cover,
-            ),
-          ),
+          ClipRRect(borderRadius: BorderRadius.circular(12), child: image),
           Positioned(
             top: 8,
             right: 8,
@@ -547,6 +622,34 @@ class _ThumbnailPicker extends StatelessWidget {
             ),
           ),
         ],
+      );
+    }
+
+    // Local file takes priority over URL
+    if (thumbnailFile != null) {
+      return imageStack(
+        Image.file(
+          thumbnailFile!,
+          width: double.infinity,
+          height: 180,
+          fit: BoxFit.cover,
+        ),
+      );
+    }
+
+    // Show existing thumbnail from Firestore URL
+    if (thumbnailUrl != null && thumbnailUrl!.isNotEmpty) {
+      return imageStack(
+        Image.network(
+          thumbnailUrl!,
+          width: double.infinity,
+          height: 180,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox(
+            height: 180,
+            child: Center(child: Icon(Icons.broken_image, size: 40)),
+          ),
+        ),
       );
     }
 

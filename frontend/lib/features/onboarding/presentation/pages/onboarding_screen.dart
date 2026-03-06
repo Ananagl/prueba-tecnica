@@ -1,5 +1,10 @@
+import 'dart:math';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_card_swiper/flutter_card_swiper.dart';
+import 'package:lottie/lottie.dart';
+import 'package:news_app_clean_architecture/config/theme/app_themes.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/complete_onboarding_usecase.dart';
 import 'package:news_app_clean_architecture/injection_container.dart';
 
@@ -7,81 +12,87 @@ import 'package:news_app_clean_architecture/injection_container.dart';
 
 class _CategoryData {
   final String id;
-  final String emoji;
+  final IconData icon;
   final String title;
-  final String tagline;
-  final List<String> chips;
-  final List<Color> gradient;
+  final String description;
+  final String imageUrl;
+
   const _CategoryData({
     required this.id,
-    required this.emoji,
+    required this.icon,
     required this.title,
-    required this.tagline,
-    required this.chips,
-    required this.gradient,
+    required this.description,
+    required this.imageUrl,
   });
 }
 
 const _kCards = [
   _CategoryData(
     id: 'general',
-    emoji: '🌍',
+    icon: Icons.public_rounded,
     title: 'World News',
-    tagline: "Today's top stories",
-    chips: ['Breaking', 'Nation', 'Global'],
-    gradient: [Color(0xFF667EEA), Color(0xFF764BA2)],
+    description:
+        "Stay informed with today's most important stories from around the globe.",
+    imageUrl:
+        'https://images.unsplash.com/photo-1495020689067-958852a7765e?w=800&q=80',
   ),
   _CategoryData(
     id: 'technology',
-    emoji: '💻',
+    icon: Icons.computer_rounded,
     title: 'Technology',
-    tagline: "What's shipping next",
-    chips: ['AI', 'Startups', 'Gadgets'],
-    gradient: [Color(0xFF11998E), Color(0xFF38EF7D)],
+    description:
+        'Explore the latest in AI, startups, and the gadgets shaping tomorrow.',
+    imageUrl:
+        'https://images.unsplash.com/photo-1488590528505-98d2b5aba04b?w=800&q=80',
   ),
   _CategoryData(
     id: 'sports',
-    emoji: '⚽',
+    icon: Icons.sports_soccer_rounded,
     title: 'Sports',
-    tagline: 'Scores & highlights',
-    chips: ['Football', 'F1', 'Olympics'],
-    gradient: [Color(0xFFFC4A1A), Color(0xFFF7B733)],
+    description:
+        'Catch every score, highlight, and moment from the sports you love.',
+    imageUrl:
+        'https://images.unsplash.com/photo-1517649763962-0c623066013b?w=800&q=80',
   ),
   _CategoryData(
     id: 'health',
-    emoji: '💊',
+    icon: Icons.favorite_rounded,
     title: 'Health',
-    tagline: 'Body & mind',
-    chips: ['Wellness', 'Research', 'Mental'],
-    gradient: [Color(0xFFDA22FF), Color(0xFF9733EE)],
+    description:
+        'Discover wellness tips, medical breakthroughs, and mental health insights.',
+    imageUrl:
+        'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&q=80',
   ),
   _CategoryData(
     id: 'science',
-    emoji: '🔬',
+    icon: Icons.science_rounded,
     title: 'Science',
-    tagline: 'Discoveries & breakthroughs',
-    chips: ['Space', 'Climate', 'Biology'],
-    gradient: [Color(0xFF1CB5E0), Color(0xFF000851)],
+    description:
+        'Uncover discoveries from space exploration to climate research.',
+    imageUrl:
+        'https://images.unsplash.com/photo-1507413245164-6160d8298b31?w=800&q=80',
   ),
   _CategoryData(
     id: 'entertainment',
-    emoji: '🎬',
+    icon: Icons.movie_rounded,
     title: 'Entertainment',
-    tagline: 'Culture & celebrity',
-    chips: ['Movies', 'Music', 'TV'],
-    gradient: [Color(0xFFFF512F), Color(0xFFDD2476)],
+    description:
+        'Your guide to movies, music, TV shows, and pop culture trends.',
+    imageUrl:
+        'https://images.unsplash.com/photo-1514306191717-452ec28c7814?w=800&q=80',
   ),
   _CategoryData(
     id: 'business',
-    emoji: '📈',
+    icon: Icons.trending_up_rounded,
     title: 'Business',
-    tagline: 'Markets & economy',
-    chips: ['Stocks', 'Finance', 'Startups'],
-    gradient: [Color(0xFF2C3E50), Color(0xFF4CA1AF)],
+    description:
+        'Track markets, economic shifts, and the startups disrupting industries.',
+    imageUrl:
+        'https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?w=800&q=80',
   ),
 ];
 
-// ── Screen ────────────────────────────────────────────────────────────────────
+// ── Onboarding Screen ─────────────────────────────────────────────────────────
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({Key? key}) : super(key: key);
@@ -126,9 +137,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => _saving = true);
     await sl<CompleteOnboardingUseCase>()(_selected.toList());
     if (mounted) {
-      // Navigate to '/' which routes.dart maps to DailyNews.
-      // pushNamedAndRemoveUntil clears the entire stack so the back
-      // button cannot return to onboarding.
       Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
     }
   }
@@ -139,30 +147,37 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final isDone = _currentIndex >= _kCards.length;
 
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0F0C29), Color(0xFF302B63), Color(0xFF24243E)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(isDone),
-              if (!isDone) ...[
-                _buildProgressDots(),
-                const SizedBox(height: 8),
-                _buildHint(),
+    return Theme(
+      data: darkTheme(),
+      child: Scaffold(
+        body: Container(
+          // bg: linear-gradient(180deg, rgba(102,102,102,0) 0%, rgba(0,117,240,0.17) 100%), #10151D
+          decoration: const BoxDecoration(
+            color: Color(0xFF10151D),
+            gradient: LinearGradient(
+              colors: [
+                Color.fromRGBO(102, 102, 102, 0.00),
+                Color.fromRGBO(0, 117, 240, 0.17),
               ],
-              Expanded(
-                child: isDone ? _buildSummary() : _buildSwiper(),
-              ),
-              if (!isDone) _buildButtons(),
-              const SizedBox(height: 24),
-            ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+          child: SafeArea(
+            child: Column(
+              children: [
+                _buildHeader(isDone),
+                if (!isDone) ...[
+                  const SizedBox(height: 16),
+                  _buildProgressBar(),
+                  const SizedBox(height: 8),
+                  _buildHint(),
+                ],
+                Expanded(child: isDone ? _buildSummary() : _buildSwiper()),
+                if (!isDone) _buildButtons(),
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ),
@@ -175,60 +190,76 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: Row(
         children: [
           RichText(
-            text: const TextSpan(children: [
-              TextSpan(
-                text: 'Sym',
-                style: TextStyle(
-                    fontFamily: 'Muli',
+            text: const TextSpan(
+              children: [
+                TextSpan(
+                  text: 'Sym',
+                  style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 22,
-                    color: Colors.white),
-              ),
-              TextSpan(
-                text: 'News',
-                style: TextStyle(
-                    fontFamily: 'Muli',
+                    color: Colors.white,
+                  ),
+                ),
+                TextSpan(
+                  text: 'News',
+                  style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 22,
-                    color: Color(0xFF667EEA)),
-              ),
-            ]),
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
           ),
           const Spacer(),
           if (!isDone)
             TextButton(
               onPressed: _finish,
-              child: const Text('Skip all',
-                  style: TextStyle(color: Colors.white54, fontSize: 13)),
+              child: const Text(
+                'Skip all',
+                style: TextStyle(color: Colors.white54, fontSize: 13),
+              ),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildProgressDots() {
+  Widget _buildProgressBar() {
+    final progress = _currentIndex / _kCards.length;
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: List.generate(_kCards.length, (i) {
-          final active = i == _currentIndex;
-          final done = i < _currentIndex;
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            width: active ? 20 : 8,
-            height: 8,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(
-              color: done
-                  ? const Color(0xFF667EEA)
-                  : active
-                      ? Colors.white
-                      : Colors.white24,
-              borderRadius: BorderRadius.circular(4),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            '$_currentIndex / ${_kCards.length}',
+            style: const TextStyle(
+              color: Colors.white54,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
-          );
-        }),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: progress),
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeInOut,
+              builder: (context, value, _) {
+                return LinearProgressIndicator(
+                  value: value,
+                  minHeight: 6,
+                  backgroundColor: Colors.white.withValues(alpha: 0.12),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    AppColors.primary,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -256,10 +287,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         backCardOffset: const Offset(0, 24),
         padding: EdgeInsets.zero,
         cardBuilder: (ctx, index, xPct, yPct) {
-          return _CategoryCard(
-            data: _kCards[index],
-            xPct: xPct.toDouble(),
-          );
+          return _CategoryCard(data: _kCards[index], xPct: xPct.toDouble());
         },
       ),
     );
@@ -271,14 +299,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // NOPE
           _ActionBtn(
             icon: Icons.close_rounded,
             color: const Color(0xFFFF4757),
             label: 'Skip',
             onTap: () => _controller.swipe(CardSwiperDirection.left),
           ),
-          // LIKE
           _ActionBtn(
             icon: Icons.favorite_rounded,
             color: const Color(0xFF2ED573),
@@ -293,70 +319,452 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _buildSummary() {
     final selected = _selected.isNotEmpty ? _selected : {'general'};
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Text('🎉', style: TextStyle(fontSize: 56)),
-        const SizedBox(height: 16),
-        const Text(
-          "You're all set!",
-          style: TextStyle(
-              color: Colors.white,
-              fontSize: 26,
-              fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          "Following ${selected.length} topic${selected.length == 1 ? '' : 's'}",
-          style: const TextStyle(color: Colors.white60, fontSize: 15),
-        ),
-        const SizedBox(height: 24),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.center,
-          children: selected.map((cat) {
-            final data = _kCards.firstWhere((c) => c.id == cat,
-                orElse: () => _kCards.first);
-            return Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: data.gradient),
-                borderRadius: BorderRadius.circular(20),
+    final selectedCards = selected
+        .map((id) => _kCards.firstWhere((c) => c.id == id))
+        .toList();
+
+    return _SummaryView(
+      selectedCards: selectedCards,
+      saving: _saving,
+      onFinish: _finish,
+    );
+  }
+}
+
+// ── Summary / Results Screen ──────────────────────────────────────────────────
+
+class _SummaryView extends StatefulWidget {
+  final List<_CategoryData> selectedCards;
+  final bool saving;
+  final VoidCallback onFinish;
+
+  const _SummaryView({
+    required this.selectedCards,
+    required this.saving,
+    required this.onFinish,
+  });
+
+  @override
+  State<_SummaryView> createState() => _SummaryViewState();
+}
+
+class _SummaryViewState extends State<_SummaryView>
+    with TickerProviderStateMixin {
+  late final AnimationController _entranceController;
+  late final AnimationController _lottieAnimationController;
+
+  bool _hasTriggeredConfettiTimer = false;
+  bool _shouldPlayConfetti = false;
+
+  void _checkAndPlayConfetti() {
+    if (_shouldPlayConfetti) {
+      _lottieAnimationController.forward(from: 0.0);
+      _shouldPlayConfetti = false; // Trigger only once
+    }
+  }
+
+  // Entrance animations
+  late final Animation<double> _titleOpacity;
+  late final Animation<Offset> _titleSlide;
+  late final Animation<double> _subtitleOpacity;
+  late final Animation<double> _tagsOpacity;
+  late final Animation<double> _buttonOpacity;
+  late final Animation<Offset> _buttonSlide;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _lottieAnimationController = AnimationController(vsync: this);
+
+    // Entrance stagger: 3s total for highly distinct sequencing
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3000),
+    );
+
+    _entranceController.addListener(() {
+      if (!_hasTriggeredConfettiTimer && _entranceController.value >= 0.15) {
+        _hasTriggeredConfettiTimer = true;
+        _shouldPlayConfetti = true;
+        _checkAndPlayConfetti();
+      }
+    });
+
+    // 0.00–0.15: Title + confetti (0 - 450ms)
+    _titleOpacity = Tween(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.0, 0.15, curve: Curves.easeOut),
+      ),
+    );
+    _titleSlide = Tween(begin: const Offset(0, 0.3), end: Offset.zero).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.0, 0.15, curve: Curves.easeOut),
+      ),
+    );
+
+    // 0.10–0.25: Subtitle (300 - 750ms)
+    _subtitleOpacity = Tween(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.10, 0.25, curve: Curves.easeOut),
+      ),
+    );
+
+    // 0.25–0.75: Tags fade in (750 - 2250ms)
+    _tagsOpacity = Tween(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.25, 0.75, curve: Curves.easeOut),
+      ),
+    );
+
+    // 0.80–1.0: Button (2400 - 3000ms)
+    _buttonOpacity = Tween(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.80, 1.0, curve: Curves.easeOut),
+      ),
+    );
+    _buttonSlide = Tween(begin: const Offset(0, 0.5), end: Offset.zero).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.80, 1.0, curve: Curves.easeOut),
+      ),
+    );
+
+    _entranceController.forward();
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    _lottieAnimationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _entranceController,
+      builder: (context, _) {
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Spacer(flex: 2),
+
+            // ── Confetti + Title ────────────────────────────────────────
+            SlideTransition(
+              position: _titleSlide,
+              child: FadeTransition(
+                opacity: _titleOpacity,
+                child: _buildTitleWithConfetti(),
               ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // ── Subtitle ───────────────────────────────────────────────
+            FadeTransition(
+              opacity: _subtitleOpacity,
               child: Text(
-                '${data.emoji}  ${data.title}',
+                'Following ${widget.selectedCards.length} topic${widget.selectedCards.length == 1 ? '' : 's'}',
                 style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.w600),
+                  color: Colors.white60,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w400,
+                ),
               ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 40),
-        SizedBox(
-          width: 220,
-          height: 52,
-          child: _saving
-              ? const Center(
-                  child: CircularProgressIndicator(color: Colors.white))
-              : ElevatedButton(
-                  onPressed: _finish,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF667EEA),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(26)),
-                  ),
-                  child: const Text(
-                    "Let's go!  →",
+            ),
+
+            const SizedBox(height: 36),
+
+            // ── Category tags ──────────────────────────────────────────
+            FadeTransition(opacity: _tagsOpacity, child: _buildCategoryTags()),
+
+            const Spacer(flex: 1),
+
+            // ── Let's go button ────────────────────────────────────────
+            SlideTransition(
+              position: _buttonSlide,
+              child: FadeTransition(
+                opacity: _buttonOpacity,
+                child: widget.saving
+                    ? const Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      )
+                    : _buildLetsGoButton(),
+              ),
+            ),
+
+            const Spacer(flex: 1),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildTitleWithConfetti() {
+    return SizedBox(
+      height: 140,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          // Lottie confetti animation
+          Positioned(
+            top: -80, // moved higher up
+            child: SizedBox(
+              width: 450,
+              height: 300,
+              child: Lottie.asset(
+                'assets/animations/confetti_network.json',
+                controller: _lottieAnimationController,
+                fit: BoxFit.contain,
+                onLoaded: (composition) {
+                  _lottieAnimationController.duration = composition.duration;
+                },
+              ),
+            ),
+          ),
+          // Title text
+          const Positioned(
+            bottom: 0,
+            child: Text(
+              "You're all set!",
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryTags() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        alignment: WrapAlignment.center,
+        children: List.generate(widget.selectedCards.length, (index) {
+          // Stagger each tag within the 0.25 - 0.75 animation window
+          final tagDelay = index / max(widget.selectedCards.length, 1);
+          final tagStart = 0.25 + (0.35 * tagDelay);
+          final tagEnd = (tagStart + 0.15).clamp(0.25, 0.75);
+
+          final tagSlide = Tween(begin: const Offset(0, 0.5), end: Offset.zero)
+              .animate(
+                CurvedAnimation(
+                  parent: _entranceController,
+                  curve: Interval(tagStart, tagEnd, curve: Curves.easeOutExpo),
+                ),
+              );
+
+          final tagOpacity = Tween(begin: 0.0, end: 1.0).animate(
+            CurvedAnimation(
+              parent: _entranceController,
+              curve: Interval(tagStart, tagEnd, curve: Curves.easeOut),
+            ),
+          );
+
+          final data = widget.selectedCards[index];
+
+          return SlideTransition(
+            position: tagSlide,
+            child: FadeTransition(
+              opacity: tagOpacity,
+              child: _GlassmorphismTag(data: data),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildLetsGoButton() {
+    final borderRadius = BorderRadius.circular(13.523);
+    return Container(
+      width: 220,
+      height: 56,
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF9FF),
+        borderRadius: borderRadius,
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(182, 117, 222, 0.40),
+            blurRadius: 42.258,
+            offset: Offset(-16.903, -16.903),
+          ),
+          BoxShadow(
+            color: Color.fromRGBO(98, 118, 224, 0.20),
+            blurRadius: 50.71,
+            offset: Offset(0, 16.903),
+          ),
+          BoxShadow(
+            color: Color.fromRGBO(41, 142, 174, 0.80),
+            blurRadius: 50.71,
+            offset: Offset(0, 8.452),
+          ),
+          BoxShadow(
+            color: Color.fromRGBO(255, 255, 255, 0.50),
+            blurRadius: 8.452,
+            blurStyle: BlurStyle.inner,
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Layer 4: rgba(102, 129, 226, 0.81)
+            Container(
+              decoration: const BoxDecoration(
+                gradient: RadialGradient(
+                  center: FractionalOffset(0.3381, 1.0938),
+                  radius: 1.3571,
+                  colors: [
+                    Color.fromRGBO(102, 129, 226, 0.81),
+                    Color.fromRGBO(102, 129, 226, 0.00),
+                  ],
+                  stops: [0.0, 0.9537],
+                ),
+              ),
+            ),
+            // Layer 3: #1D52A0
+            Container(
+              decoration: const BoxDecoration(
+                gradient: RadialGradient(
+                  center: FractionalOffset(0.2017, -0.2266),
+                  radius: 0.9305,
+                  colors: [
+                    Color(0xFF1D52A0),
+                    Color.fromRGBO(29, 82, 160, 0.18),
+                  ],
+                  stops: [0.0, 1.0],
+                ),
+              ),
+            ),
+            // Layer 2: rgba(19, 229, 213, 0.50)
+            Container(
+              decoration: const BoxDecoration(
+                gradient: RadialGradient(
+                  center: FractionalOffset(1.0511, -0.1562),
+                  radius: 1.7239,
+                  colors: [
+                    Color.fromRGBO(19, 229, 213, 0.50),
+                    Color.fromRGBO(19, 229, 213, 0.06),
+                  ],
+                  stops: [0.1966, 0.7106],
+                ),
+              ),
+            ),
+            // Layer 1: White radial gradient
+            Container(
+              decoration: const BoxDecoration(
+                gradient: RadialGradient(
+                  center: FractionalOffset(0.50, 0.1719),
+                  radius: 1.1023,
+                  colors: [
+                    Color.fromRGBO(255, 255, 255, 0.04),
+                    Color.fromRGBO(255, 255, 255, 0.04),
+                  ],
+                  stops: [0.0, 1.0],
+                ),
+              ),
+            ),
+            // Text & Interaction
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: widget.onFinish,
+                child: const Center(
+                  child: Text(
+                    "Let's go!",
                     style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      letterSpacing: 0.5,
+                      shadows: [
+                        Shadow(
+                          color: Color.fromRGBO(0, 0, 0, 0.3),
+                          blurRadius: 4,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
+    );
+  }
+}
+
+// ── Glassmorphism category tag ────────────────────────────────────────────────
+
+class _GlassmorphismTag extends StatelessWidget {
+  final _CategoryData data;
+
+  const _GlassmorphismTag({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20.538),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10.27, sigmaY: 10.27),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20.538),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.fromRGBO(172, 212, 255, 0.33),
+                Color.fromRGBO(69, 158, 251, 0.33),
+              ],
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color.fromRGBO(151, 216, 226, 0.24),
+                blurRadius: 1.984,
+                spreadRadius: 0,
+                offset: Offset(0, 3.779),
+                blurStyle: BlurStyle.inner,
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(data.icon, color: Colors.white, size: 16),
+              const SizedBox(width: 8),
+              Text(
+                data.title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -365,139 +773,200 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
 class _CategoryCard extends StatelessWidget {
   final _CategoryData data;
-  final double xPct; // -1.0 (full left) to 1.0 (full right)
+  final double xPct;
+
   const _CategoryCard({required this.data, required this.xPct});
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // Card body
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: data.gradient,
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: data.gradient.last.withValues(alpha: 0.4),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              )
-            ],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(data.emoji, style: const TextStyle(fontSize: 80)),
-              const SizedBox(height: 20),
-              Text(
-                data.title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                data.tagline,
-                style: const TextStyle(
-                    color: Colors.white70, fontSize: 15),
-              ),
-              const SizedBox(height: 28),
-              Wrap(
-                spacing: 8,
-                children: data.chips
-                    .map((chip) => Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(chip,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 13)),
-                        ))
-                    .toList(),
-              ),
-            ],
-          ),
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E1E1E),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.5),
+          width: 2,
         ),
-
-        // LIKE overlay (swiping right)
-        if (xPct > 0.05)
-          Positioned(
-            top: 32,
-            left: 24,
-            child: Transform.rotate(
-              angle: -0.3,
-              child: Opacity(
-                opacity: (xPct * 2).clamp(0.0, 1.0),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFF2ED573), width: 3),
-                    borderRadius: BorderRadius.circular(8),
+        boxShadow: [
+          // Soft blue glow around the card edges
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.3),
+            blurRadius: 16,
+            spreadRadius: 2,
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Image + glassmorphism tag ──────────────────────────────────
+          Expanded(
+            child: Stack(
+              children: [
+                // Full-bleed image
+                ClipRRect(
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(22),
+                    topRight: Radius.circular(22),
                   ),
-                  child: const Text(
-                    'FOLLOW',
-                    style: TextStyle(
-                      color: Color(0xFF2ED573),
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
+                  child: Image.network(
+                    data.imageUrl,
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: const Color(0xFF2C2C2E),
+                      child: Center(
+                        child: Icon(data.icon, size: 64, color: Colors.white24),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
 
-        // NOPE overlay (swiping left)
-        if (xPct < -0.05)
-          Positioned(
-            top: 32,
-            right: 24,
-            child: Transform.rotate(
-              angle: 0.3,
-              child: Opacity(
-                opacity: (xPct.abs() * 2).clamp(0.0, 1.0),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFFFF4757), width: 3),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'SKIP',
-                    style: TextStyle(
-                      color: Color(0xFFFF4757),
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
+                // Glassmorphism tag — bottom-left of the image
+                Positioned(
+                  left: 14,
+                  bottom: 14,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(21.739),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10.87, sigmaY: 10.87),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(21.739),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color.fromRGBO(255, 255, 255, 0.26),
+                              Color.fromRGBO(255, 255, 255, 0.07),
+                            ],
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(data.icon, color: Colors.white, size: 18),
+                            const SizedBox(width: 8),
+                            Text(
+                              data.title,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+
+                // FOLLOW overlay (swiping right)
+                if (xPct > 0.05)
+                  Positioned(
+                    top: 32,
+                    left: 24,
+                    child: Transform.rotate(
+                      angle: -0.3,
+                      child: Opacity(
+                        opacity: (xPct * 2).clamp(0.0, 1.0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: const Color(0xFF2ED573),
+                              width: 3,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'FOLLOW',
+                            style: TextStyle(
+                              color: Color(0xFF2ED573),
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                // SKIP overlay (swiping left)
+                if (xPct < -0.05)
+                  Positioned(
+                    top: 32,
+                    right: 24,
+                    child: Transform.rotate(
+                      angle: 0.3,
+                      child: Opacity(
+                        opacity: (xPct.abs() * 2).clamp(0.0, 1.0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: const Color(0xFFFF4757),
+                              width: 3,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'SKIP',
+                            style: TextStyle(
+                              color: Color(0xFFFF4757),
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-      ],
+
+          // ── Description below the image ───────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            child: Text(
+              data.description,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+              ),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-// ── Action button (NOPE / LIKE) ───────────────────────────────────────────────
+// ── Action button (Skip / Follow) ─────────────────────────────────────────────
 
 class _ActionBtn extends StatelessWidget {
   final IconData icon;
@@ -505,6 +974,7 @@ class _ActionBtn extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final bool large;
+
   const _ActionBtn({
     required this.icon,
     required this.color,
@@ -529,18 +999,20 @@ class _ActionBtn extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: color, width: 2.5),
               boxShadow: [
-                BoxShadow(
-                    color: color.withValues(alpha: 0.3), blurRadius: 12)
+                BoxShadow(color: color.withValues(alpha: 0.3), blurRadius: 12),
               ],
             ),
             child: Icon(icon, color: color, size: large ? 32 : 26),
           ),
           const SizedBox(height: 6),
-          Text(label,
-              style: TextStyle(
-                  color: color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );

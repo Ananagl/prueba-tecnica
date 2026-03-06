@@ -23,25 +23,38 @@ class DailyNews extends StatefulWidget {
 class _DailyNewsState extends State<DailyNews> {
   int _selectedCategory = 0;
   int _carouselPage = 0;
-  final PageController _pageController = PageController(viewportFraction: 0.88);
+  PageController? _pageController;
 
   static const int _trendingCount = 5; // number of cards in the carousel
 
   @override
   void initState() {
     super.initState();
-    _pageController.addListener(_onPageChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _init());
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_pageController == null) {
+      final double screenWidth = MediaQuery.of(context).size.width;
+      final double gap = 16.0;
+      final double viewportFraction = (screenWidth - 40.0 + gap) / screenWidth;
+      _pageController = PageController(
+        viewportFraction: viewportFraction.clamp(0.0, 1.0),
+      );
+      _pageController!.addListener(_onPageChanged);
+    }
+  }
+
+  @override
   void dispose() {
-    _pageController.dispose();
+    _pageController?.dispose();
     super.dispose();
   }
 
   void _onPageChanged() {
-    final page = _pageController.page?.round() ?? 0;
+    final page = _pageController?.page?.round() ?? 0;
     if (page != _carouselPage) {
       setState(() => _carouselPage = page);
     }
@@ -114,10 +127,9 @@ class _DailyNewsState extends State<DailyNews> {
           Text(
             'Welcome back, $firstName!',
             style: TextStyle(
-              fontFamily: 'Butler',
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              color: Theme.of(context).colorScheme.onSurface,
+              fontSize: 26,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
             ),
           ),
           const SizedBox(height: 4),
@@ -262,7 +274,6 @@ class _DailyNewsState extends State<DailyNews> {
                 Text(
                   'Trending news',
                   style: TextStyle(
-                    fontFamily: 'Butler',
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
                     color: Theme.of(context).colorScheme.onSurface,
@@ -294,7 +305,7 @@ class _DailyNewsState extends State<DailyNews> {
               itemCount: trending.length,
               itemBuilder: (context, index) {
                 return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: FeaturedArticleCard(
                     article: trending[index],
                     onTap: () => _onArticleTapped(trending[index]),
@@ -337,7 +348,6 @@ class _DailyNewsState extends State<DailyNews> {
             child: Text(
               'Latest News',
               style: TextStyle(
-                fontFamily: 'Butler',
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
                 color: AppColors.primary,

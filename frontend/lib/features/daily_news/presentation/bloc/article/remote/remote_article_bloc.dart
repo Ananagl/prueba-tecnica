@@ -4,6 +4,7 @@ import 'package:news_app_clean_architecture/features/daily_news/domain/entities/
 import 'package:news_app_clean_architecture/features/daily_news/domain/entities/user_preferences.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_article.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_preferences.dart';
+import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_approved_articles.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/article/remote/remote_article_event.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/article/remote/remote_article_state.dart';
 
@@ -11,9 +12,13 @@ class RemoteArticlesBloc
     extends Bloc<RemoteArticlesEvent, RemoteArticlesState> {
   final GetArticleUseCase _getArticleUseCase;
   final GetPreferencesUseCase _getPreferencesUseCase;
+  final GetApprovedArticlesUseCase _getApprovedArticlesUseCase;
 
-  RemoteArticlesBloc(this._getArticleUseCase, this._getPreferencesUseCase)
-      : super(const RemoteArticlesLoading()) {
+  RemoteArticlesBloc(
+    this._getArticleUseCase,
+    this._getPreferencesUseCase,
+    this._getApprovedArticlesUseCase,
+  ) : super(const RemoteArticlesLoading()) {
     on<GetArticles>(_onGetArticles);
     on<GetPersonalizedFeed>(_onGetPersonalizedFeed);
   }
@@ -21,16 +26,42 @@ class RemoteArticlesBloc
   // ── Single category (manual chip selection) ───────────────────────────────
 
   Future<void> _onGetArticles(
-      GetArticles event, Emitter<RemoteArticlesState> emit) async {
+    GetArticles event,
+    Emitter<RemoteArticlesState> emit,
+  ) async {
     emit(const RemoteArticlesLoading());
     final dataState = await _getArticleUseCase(params: event.category);
 
-    if (dataState is DataSuccess && dataState.data!.isNotEmpty) {
-      // Annotate with category so read-tracking works
-      final articles = dataState.data!
+    if (dataState is DataSuccess && dataState.data != null) {
+      final List<ArticleEntity> apiArticles = dataState.data!
           .map((a) => a.withCategory(event.category))
           .toList();
-      emit(RemoteArticlesDone(articles));
+
+      // Fetch Firestore articles
+      final firestoreArticles = await _getApprovedArticlesUseCase();
+      final mappedFirestore = firestoreArticles
+          .where(
+            (f) =>
+                f.category?.toLowerCase() == event.category.toLowerCase() ||
+                event.category.toLowerCase() == 'general',
+          )
+          .map(
+            (f) => ArticleEntity(
+              title: f.title,
+              description: f.description,
+              content: f.content,
+              author: f.author,
+              urlToImage: f.thumbnailURL,
+              publishedAt: f.publishedAt,
+              category: f.category ?? event.category,
+              url: f.sourceUrl,
+            ),
+          )
+          .toList();
+
+      final allArticles = [...mappedFirestore, ...apiArticles];
+
+      emit(RemoteArticlesDone(allArticles));
     } else if (dataState is DataFailed) {
       emit(RemoteArticlesError(dataState.error!));
     }
@@ -39,7 +70,9 @@ class RemoteArticlesBloc
   // ── Personalized feed (home screen init) ─────────────────────────────────
 
   Future<void> _onGetPersonalizedFeed(
-      GetPersonalizedFeed event, Emitter<RemoteArticlesState> emit) async {
+    GetPersonalizedFeed event,
+    Emitter<RemoteArticlesState> emit,
+  ) async {
     emit(const RemoteArticlesLoading());
 
     try {
@@ -64,14 +97,35 @@ class RemoteArticlesBloc
         }
       }
 
-      // Deduplicate by URL (articles may appear in multiple categories)
-      final seen = <String>{};
-      final deduped =
-          all.where((a) => seen.add(a.url ?? '')).toList();
+      // Fetch ALL Firestore articles
+      final firestoreArticles = await _getApprovedArticlesUseCase();
+      final mappedFirestore = firestoreArticles
+          .map(
+            (f) => ArticleEntity(
+              title: f.title,
+              description: f.description,
+              content: f.content,
+              author: f.author,
+              urlToImage: f.thumbnailURL,
+              publishedAt: f.publishedAt,
+              category: f.category ?? 'general',
+              url: f.sourceUrl,
+            ),
+          )
+          .toList();
+      all.addAll(mappedFirestore);
+
+      // Deduplicate by URL/Title (articles may appear in multiple categories)
+      final seenUrls = <String>{};
+      final seenTitles = <String>{};
+      final deduped = all.where((a) {
+        final isNewUrl = a.url == null || seenUrls.add(a.url!);
+        final isNewTitle = a.title == null || seenTitles.add(a.title!);
+        return isNewUrl && isNewTitle;
+      }).toList();
 
       // Score and sort — preferred + recently-read categories bubble up
-      deduped.sort(
-          (a, b) => _score(b, prefs).compareTo(_score(a, prefs)));
+      deduped.sort((a, b) => _score(b, prefs).compareTo(_score(a, prefs)));
 
       if (deduped.isNotEmpty) {
         emit(RemoteArticlesDone(deduped));

@@ -1,6 +1,7 @@
 // ─── NewsAPI ─────────────────────────────────────────────────────────────────
 const String newsAPIBaseURL = 'https://newsapi.org/v2';
 const String newsAPIKey = 'ff957763c54c44d8b00e5e082bc76cb0';
+//const String newsAPIKey = '851639830b5a4945a166b84226b22677';
 const String countryQuery = 'us';
 const String categoryQuery = 'general';
 
@@ -46,3 +47,5 @@ const String kArticlesCollection = 'articles';
 const String kUsersCollection = 'users';
 const String kGeoArticlesCollection =
     'article_geo'; // location-tagged articles for heatmap + local news
+const String kSavedArticlesSubcollection = 'savedArticles';
+const String kDraftsSubcollection = 'drafts';

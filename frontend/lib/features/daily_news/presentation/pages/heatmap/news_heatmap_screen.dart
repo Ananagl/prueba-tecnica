@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:news_app_clean_architecture/config/theme/app_themes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -10,8 +11,8 @@ import 'package:news_app_clean_architecture/features/daily_news/presentation/blo
 
 // ── Category color palette ───────────────────────────────────────────────────
 
-const _categoryColors = <String, Color>{
-  'general': Color(0xFF667EEA),
+final _categoryColors = <String, Color>{
+  'general': AppColors.primary,
   'business': Color(0xFF2196F3),
   'technology': Color(0xFF00BCD4),
   'science': Color(0xFF4CAF50),
@@ -21,8 +22,8 @@ const _categoryColors = <String, Color>{
 };
 
 Color _colorForCategory(String? category) {
-  if (category == null) return const Color(0xFF667EEA);
-  return _categoryColors[category.toLowerCase()] ?? const Color(0xFF667EEA);
+  if (category == null) return AppColors.primary;
+  return _categoryColors[category.toLowerCase()] ?? AppColors.primary;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -86,9 +87,7 @@ class _NewsHeatmapScreenState extends State<NewsHeatmapScreen> {
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
-                ),
+                color: AppColors.primary,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.whatshot, color: Colors.white, size: 18),
@@ -105,8 +104,8 @@ class _NewsHeatmapScreenState extends State<NewsHeatmapScreen> {
             final allFiltered = _applyFilter(state.allArticles);
             return _buildBody(context, filtered, allFiltered);
           }
-          return const Center(
-            child: CircularProgressIndicator(color: Color(0xFF667EEA)),
+          return Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
           );
         },
       ),
@@ -132,10 +131,18 @@ class _NewsHeatmapScreenState extends State<NewsHeatmapScreen> {
             onMapEvent: _onMapEvent,
           ),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.symnews.app',
-            ),
+            if (Theme.of(context).brightness == Brightness.dark)
+              TileLayer(
+                urlTemplate:
+                    'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+                subdomains: const ['a', 'b', 'c', 'd'],
+                userAgentPackageName: 'com.symnews.app',
+              )
+            else
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.symnews.app',
+              ),
             CircleLayer(circles: _buildHeatCircles(visible)),
             MarkerLayer(markers: _buildMarkers(visible)),
           ],
@@ -155,11 +162,7 @@ class _NewsHeatmapScreenState extends State<NewsHeatmapScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.map_outlined,
-                    size: 56,
-                    color: Color(0xFF667EEA),
-                  ),
+                  Icon(Icons.map_outlined, size: 56, color: AppColors.primary),
                   const SizedBox(height: 12),
                   Text(
                     'No geo-tagged articles found.\nZoom in or adjust filters.',
@@ -300,7 +303,7 @@ class _CategoryFilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entries = [
-      (null, 'All', const Color(0xFF667EEA)),
+      (null, 'All', AppColors.primary),
       ..._categoryColors.entries.map(
         (e) => (e.key as String?, _capitalize(e.key), e.value),
       ),

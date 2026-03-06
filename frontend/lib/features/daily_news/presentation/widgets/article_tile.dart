@@ -24,7 +24,11 @@ class ArticleWidget extends StatelessWidget {
       onTap: _onTap,
       child: Container(
         padding: const EdgeInsetsDirectional.only(
-            start: 14, end: 14, bottom: 7, top: 7),
+          start: 14,
+          end: 14,
+          bottom: 7,
+          top: 7,
+        ),
         height: MediaQuery.of(context).size.width / 2.2,
         child: Row(
           children: [
@@ -38,50 +42,67 @@ class ArticleWidget extends StatelessWidget {
   }
 
   Widget _buildImage(BuildContext context) {
+    if (article?.urlToImage == null || article!.urlToImage!.isEmpty) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 14),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20.0),
+          child: Container(
+            width: MediaQuery.of(context).size.width / 3,
+            height: double.maxFinite,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.08),
+            ),
+            child: const Icon(Icons.image_not_supported),
+          ),
+        ),
+      );
+    }
     return CachedNetworkImage(
-        imageUrl: article!.urlToImage!,
-        imageBuilder: (context, imageProvider) => Padding(
-              padding: const EdgeInsetsDirectional.only(end: 14),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20.0),
-                child: Container(
-                  width: MediaQuery.of(context).size.width / 3,
-                  height: double.maxFinite,
-                  decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      image: DecorationImage(
-                          image: imageProvider, fit: BoxFit.cover)),
-                ),
-              ),
+      imageUrl: article!.urlToImage!,
+      imageBuilder: (context, imageProvider) => Padding(
+        padding: const EdgeInsetsDirectional.only(end: 14),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20.0),
+          child: Container(
+            width: MediaQuery.of(context).size.width / 3,
+            height: double.maxFinite,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.08),
+              image: DecorationImage(image: imageProvider, fit: BoxFit.cover),
             ),
-        progressIndicatorBuilder: (context, url, downloadProgress) => Padding(
-              padding: const EdgeInsetsDirectional.only(end: 14),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20.0),
-                child: Container(
-                  width: MediaQuery.of(context).size.width / 3,
-                  height: double.maxFinite,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.08),
-                  ),
-                  child: const CupertinoActivityIndicator(),
-                ),
-              ),
+          ),
+        ),
+      ),
+      progressIndicatorBuilder: (context, url, downloadProgress) => Padding(
+        padding: const EdgeInsetsDirectional.only(end: 14),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20.0),
+          child: Container(
+            width: MediaQuery.of(context).size.width / 3,
+            height: double.maxFinite,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.08),
             ),
-        errorWidget: (context, url, error) => Padding(
-              padding: const EdgeInsetsDirectional.only(end: 14),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20.0),
-                child: Container(
-                  width: MediaQuery.of(context).size.width / 3,
-                  height: double.maxFinite,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.08),
-                  ),
-                  child: const Icon(Icons.error),
-                ),
-              ),
-            ));
+            child: const CupertinoActivityIndicator(),
+          ),
+        ),
+      ),
+      errorWidget: (context, url, error) => Padding(
+        padding: const EdgeInsetsDirectional.only(end: 14),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20.0),
+          child: Container(
+            width: MediaQuery.of(context).size.width / 3,
+            height: double.maxFinite,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.08),
+            ),
+            child: const Icon(Icons.error),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildTitleAndDescription(BuildContext context) {
@@ -99,7 +120,6 @@ class ArticleWidget extends StatelessWidget {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontFamily: 'Butler',
                 fontWeight: FontWeight.w900,
                 fontSize: 18,
                 color: colorScheme.onSurface,
@@ -124,14 +144,21 @@ class ArticleWidget extends StatelessWidget {
             // Datetime
             Row(
               children: [
-                Icon(Icons.timeline_outlined,
-                    size: 16, color: colorScheme.onSurface.withValues(alpha: 0.5)),
+                Icon(
+                  Icons.timeline_outlined,
+                  size: 16,
+                  color: colorScheme.onSurface.withValues(alpha: 0.5),
+                ),
                 const SizedBox(width: 4),
-                Text(
-                  article!.publishedAt!,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colorScheme.onSurface.withValues(alpha: 0.5),
+                Expanded(
+                  child: Text(
+                    article!.publishedAt ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
                   ),
                 ),
               ],

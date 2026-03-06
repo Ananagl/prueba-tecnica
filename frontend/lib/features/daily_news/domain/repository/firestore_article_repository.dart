@@ -18,4 +18,27 @@ abstract class FirestoreArticleRepository {
 
   /// Delete an article by its Firestore document ID.
   Future<void> deleteArticle(String firestoreId);
+
+  // ── Drafts ──────────────────────────────────────────────────────────────────
+
+  /// Save a new draft for the given user. Returns the new Firestore doc ID.
+  Future<String> saveDraft(
+    String uid,
+    FirestoreArticleEntity article,
+    File? thumbnailFile,
+  );
+
+  /// Update an existing draft by its Firestore document ID.
+  Future<void> updateDraft(
+    String draftId,
+    String uid,
+    FirestoreArticleEntity article,
+    File? thumbnailFile,
+  );
+
+  /// Get all drafts for the given user.
+  Future<List<FirestoreArticleEntity>> getDrafts(String uid);
+
+  /// Delete a draft by its Firestore document ID.
+  Future<void> deleteDraft(String uid, String draftId);
 }

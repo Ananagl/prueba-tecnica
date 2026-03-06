@@ -10,14 +10,39 @@ import 'package:news_app_clean_architecture/features/daily_news/domain/repositor
 /// [Architecture rule 1.4.2] Implements abstract class in domain/repository.
 class FirestoreArticleRepositoryStub implements FirestoreArticleRepository {
   @override
-  Future<void> uploadArticle(FirestoreArticleEntity article, File? thumbnailFile) async {}
+  Future<void> uploadArticle(
+    FirestoreArticleEntity article,
+    File? thumbnailFile,
+  ) async {}
 
   @override
   Future<List<FirestoreArticleEntity>> getApprovedArticles() async => [];
 
   @override
-  Future<List<FirestoreArticleEntity>> getMyArticles(String authorUid) async => [];
+  Future<List<FirestoreArticleEntity>> getMyArticles(String authorUid) async =>
+      [];
 
   @override
   Future<void> deleteArticle(String firestoreId) async {}
+
+  @override
+  Future<String> saveDraft(
+    String uid,
+    FirestoreArticleEntity article,
+    File? thumbnailFile,
+  ) async => '';
+
+  @override
+  Future<void> updateDraft(
+    String draftId,
+    String uid,
+    FirestoreArticleEntity article,
+    File? thumbnailFile,
+  ) async {}
+
+  @override
+  Future<List<FirestoreArticleEntity>> getDrafts(String uid) async => [];
+
+  @override
+  Future<void> deleteDraft(String uid, String draftId) async {}
 }

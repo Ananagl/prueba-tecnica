@@ -36,7 +36,6 @@ class CompactArticleTile extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: 'Butler',
                       fontWeight: FontWeight.w800,
                       fontSize: 15,
                       height: 1.3,

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:news_app_clean_architecture/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:news_app_clean_architecture/features/daily_news/domain/entities/article.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/entities/firestore_article.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/journalist/journalist_bloc.dart';
+import 'package:news_app_clean_architecture/features/daily_news/presentation/widgets/article_tile.dart';
 
 /// Screen showing all articles published by the currently authenticated journalist.
 class MyArticlesScreen extends StatefulWidget {
@@ -22,7 +23,9 @@ class _MyArticlesScreenState extends State<MyArticlesScreen> {
 
   void _loadMyArticles() {
     final authState = context.read<AuthBloc>().state;
-    final uid = authState is AuthAuthenticated ? authState.user.uid : 'demo-user';
+    final uid = authState is AuthAuthenticated
+        ? authState.user.uid
+        : 'demo-user';
     context.read<JournalistBloc>().add(LoadMyArticles(uid));
   }
 
@@ -40,9 +43,9 @@ class _MyArticlesScreenState extends State<MyArticlesScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              context
-                  .read<JournalistBloc>()
-                  .add(DeleteMyArticle(article.firestoreId!));
+              context.read<JournalistBloc>().add(
+                DeleteMyArticle(article.firestoreId!),
+              );
             },
             child: const Text('Delete', style: TextStyle(color: Colors.red)),
           ),
@@ -57,23 +60,13 @@ class _MyArticlesScreenState extends State<MyArticlesScreen> {
       listener: (context, state) {
         if (state is ArticleDeleted) {
           _loadMyArticles();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Article deleted.')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Article deleted.')));
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('My Articles'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.logout),
-              tooltip: 'Sign Out',
-              onPressed: () =>
-                  context.read<AuthBloc>().add(const AuthSignOutEvent()),
-            ),
-          ],
-        ),
+        appBar: AppBar(title: const Text('My Articles')),
         body: BlocBuilder<JournalistBloc, JournalistState>(
           builder: (context, state) {
             if (state is JournalistLoading) {
@@ -90,9 +83,31 @@ class _MyArticlesScreenState extends State<MyArticlesScreen> {
                   itemCount: state.articles.length,
                   itemBuilder: (context, index) {
                     final article = state.articles[index];
-                    return _MyArticleTile(
-                      article: article,
-                      onDelete: () => _confirmDelete(context, article),
+                    final articleObj = ArticleEntity(
+                      title: article.title,
+                      description: article.description,
+                      content: article.content,
+                      author: article.author,
+                      urlToImage: article.thumbnailURL ?? '',
+                      publishedAt: article.publishedAt ?? '',
+                      category: article.category,
+                      url: article.sourceUrl,
+                    );
+
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: ArticleWidget(
+                        article: articleObj,
+                        isRemovable: true,
+                        onArticlePressed: (article) {
+                          Navigator.pushNamed(
+                            context,
+                            '/ArticleDetails',
+                            arguments: article,
+                          );
+                        },
+                        onRemove: (_) => _confirmDelete(context, article),
+                      ),
                     );
                   },
                 ),
@@ -116,81 +131,23 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.article_outlined,
-              size: 72,
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3)),
+          Icon(
+            Icons.article_outlined,
+            size: 72,
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.3),
+          ),
           const SizedBox(height: 16),
           Text(
             "You haven't published any articles yet.",
             style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _MyArticleTile extends StatelessWidget {
-  final FirestoreArticleEntity article;
-  final VoidCallback onDelete;
-  const _MyArticleTile({required this.article, required this.onDelete});
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(12),
-        leading: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: article.thumbnailURL != null && article.thumbnailURL!.isNotEmpty
-              ? CachedNetworkImage(
-                  imageUrl: article.thumbnailURL!,
-                  width: 60,
-                  height: 60,
-                  fit: BoxFit.cover,
-                )
-              : Container(
-                  width: 60,
-                  height: 60,
-                  color: Theme.of(context).colorScheme.surface,
-                  child: const Icon(Icons.image_not_supported),
-                ),
-        ),
-        title: Text(
-          article.title ?? '',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  article.category ?? '',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline, color: Colors.red),
-          onPressed: onDelete,
-        ),
       ),
     );
   }

@@ -145,7 +145,6 @@ class ArticlePreviewScreen extends StatelessWidget {
                   Text(
                     title.isNotEmpty ? title : 'Untitled Article',
                     style: TextStyle(
-                      fontFamily: 'Butler',
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                       color: colorScheme.onSurface,
@@ -155,42 +154,13 @@ class ArticlePreviewScreen extends StatelessWidget {
 
                   const SizedBox(height: 14),
 
-                  // ── Author & read time ───────────────────────
+                  // ── Read time ───────────────────────
                   Row(
                     children: [
-                      CircleAvatar(
-                        radius: 14,
-                        backgroundColor: AppColors.primary.withValues(
-                          alpha: 0.15,
-                        ),
-                        child: Text(
-                          authorName.isNotEmpty
-                              ? authorName[0].toUpperCase()
-                              : '?',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        authorName.isNotEmpty ? authorName : 'Anonymous',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Container(
-                        width: 4,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: colorScheme.onSurface.withValues(alpha: 0.3),
-                          shape: BoxShape.circle,
-                        ),
+                      Icon(
+                        Icons.access_time,
+                        size: 16,
+                        color: colorScheme.onSurface.withValues(alpha: 0.5),
                       ),
                       const SizedBox(width: 12),
                       Text(

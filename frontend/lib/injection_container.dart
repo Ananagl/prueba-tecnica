@@ -26,6 +26,8 @@ import 'package:news_app_clean_architecture/features/auth/presentation/bloc/auth
 import 'package:news_app_clean_architecture/features/daily_news/data/data_sources/local/user_preferences_data_source.dart';
 import 'package:news_app_clean_architecture/features/daily_news/data/data_sources/remote/firestore_article_data_source.dart';
 import 'package:news_app_clean_architecture/features/daily_news/data/data_sources/remote/news_api_service.dart';
+import 'package:news_app_clean_architecture/features/daily_news/data/data_sources/remote/saved_article_data_source.dart';
+import 'package:news_app_clean_architecture/features/daily_news/data/data_sources/remote/draft_data_source.dart';
 import 'package:news_app_clean_architecture/features/daily_news/data/repository/article_repository_impl.dart';
 import 'package:news_app_clean_architecture/features/daily_news/data/repository/firestore_article_repository_impl.dart';
 import 'package:news_app_clean_architecture/features/daily_news/data/repository/user_preferences_repository_impl.dart';
@@ -34,15 +36,19 @@ import 'package:news_app_clean_architecture/features/daily_news/domain/repositor
 import 'package:news_app_clean_architecture/features/daily_news/domain/repository/user_preferences_repository.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/complete_onboarding_usecase.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/delete_article.dart';
+import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/delete_draft.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_approved_articles.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_article.dart';
+import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_drafts.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_my_articles.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_preferences.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/get_saved_article.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/record_article_read_usecase.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/remove_article.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/save_article.dart';
+import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/save_draft.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/save_preferences.dart';
+import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/update_draft.dart';
 import 'package:news_app_clean_architecture/features/daily_news/domain/usecases/upload_article.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/article/local/local_article_bloc.dart';
 import 'package:news_app_clean_architecture/features/daily_news/presentation/bloc/article/remote/remote_article_bloc.dart';
@@ -75,16 +81,29 @@ Future<void> initializeDependencies() async {
       sl<FirebaseStorage>(),
     ),
   );
+  sl.registerSingleton<SavedArticleDataSource>(
+    SavedArticleDataSourceImpl(sl<FirebaseFirestore>()),
+  );
+  sl.registerSingleton<DraftDataSource>(
+    DraftDataSourceImpl(sl<FirebaseFirestore>(), sl<FirebaseStorage>()),
+  );
 
   // ─── Repositories ─────────────────────────────────────────────────────────
   sl.registerSingleton<AuthRepository>(
     AuthRepositoryImpl(sl<AuthDataSource>()),
   );
   sl.registerSingleton<ArticleRepository>(
-    ArticleRepositoryImpl(sl<NewsApiService>()),
+    ArticleRepositoryImpl(
+      sl<NewsApiService>(),
+      sl<SavedArticleDataSource>(),
+      sl<FirebaseAuth>(),
+    ),
   );
   sl.registerSingleton<FirestoreArticleRepository>(
-    FirestoreArticleRepositoryImpl(sl<FirestoreArticleDataSource>()),
+    FirestoreArticleRepositoryImpl(
+      sl<FirestoreArticleDataSource>(),
+      sl<DraftDataSource>(),
+    ),
   );
   sl.registerSingleton<UserPreferencesRepository>(
     UserPreferencesRepositoryImpl(sl<UserPreferencesDataSource>()),
@@ -140,6 +159,20 @@ Future<void> initializeDependencies() async {
     DeleteArticleUseCase(sl<FirestoreArticleRepository>()),
   );
 
+  // ─── Use Cases — Drafts ──────────────────────────────────────────────────
+  sl.registerSingleton<SaveDraftUseCase>(
+    SaveDraftUseCase(sl<FirestoreArticleRepository>()),
+  );
+  sl.registerSingleton<UpdateDraftUseCase>(
+    UpdateDraftUseCase(sl<FirestoreArticleRepository>()),
+  );
+  sl.registerSingleton<GetDraftsUseCase>(
+    GetDraftsUseCase(sl<FirestoreArticleRepository>()),
+  );
+  sl.registerSingleton<DeleteDraftUseCase>(
+    DeleteDraftUseCase(sl<FirestoreArticleRepository>()),
+  );
+
   // ─── BLoCs (factory — new instance per injection) ─────────────────────────
   sl.registerFactory<AuthBloc>(
     () => AuthBloc(
@@ -158,6 +191,7 @@ Future<void> initializeDependencies() async {
     () => RemoteArticlesBloc(
       sl<GetArticleUseCase>(),
       sl<GetPreferencesUseCase>(),
+      sl<GetApprovedArticlesUseCase>(),
     ),
   );
   sl.registerFactory<LocalArticleBloc>(
@@ -173,6 +207,10 @@ Future<void> initializeDependencies() async {
       sl<GetMyArticlesUseCase>(),
       sl<DeleteArticleUseCase>(),
       sl<GetApprovedArticlesUseCase>(),
+      sl<SaveDraftUseCase>(),
+      sl<UpdateDraftUseCase>(),
+      sl<GetDraftsUseCase>(),
+      sl<DeleteDraftUseCase>(),
     ),
   );
 
